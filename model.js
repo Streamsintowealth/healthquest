@@ -20,6 +20,35 @@ export function streak(days,today){let d=result(days[today]).complete?today:shif
 export function xp(days){return Object.values(days).reduce((a,d)=>a+result(d).total,0)}
 export function levelFor(points){return 1+Math.floor(points/100)}
 export const goalDone=(day,g)=>(day.progress[g.id]||0)>=g.target;
-export function normalizeGoal(name,target,unit,step,goalId=id()){const n=Number(target),s=Number(step);if(!name.trim()||!Number.isInteger(n)||n<1||n>10000||!Number.isInteger(s)||s<1||s>n)throw new Error("Each goal needs a name, whole-number target (1–10,000), and step no larger than the target.");return {id:goalId,name:name.trim().slice(0,70),target:n,unit,step:s}}
+// Older saved goals have no minimum; treat their target as the minimum.
+export function goalMinimum(g){
+ const m=Number(g.minimum);
+ return Number.isInteger(m)&&m>=1&&m<=g.target?m:g.target;
+}
+export function normalizeGoal(name,target,unit,step,goalId=id(),minimum=""){
+ const label=String(name??"").trim();
+ if(!label)throw new Error("Enter an exercise name.");
+ if(!["reps","sets","min","sec","check"].includes(unit))throw new Error("Select a valid unit.");
+ if(unit==="check")return {id:goalId,name:label.slice(0,70),target:1,minimum:1,unit,step:1};
+ const n=Number(target),s=Number(step),m=String(minimum??"").trim()===""?n:Number(minimum);
+ if(!Number.isInteger(n)||n<1||n>10000)throw new Error(label+": daily target must be a whole number from 1 to 10,000.");
+ if(!Number.isInteger(m)||m<1||m>n)throw new Error(label+": minimum must be between 1 and the daily target.");
+ if(!Number.isInteger(s)||s<1||s>n)throw new Error(label+": quick-add must be between 1 and the daily target.");
+ return {id:goalId,name:label.slice(0,70),target:n,minimum:m,unit,step:s};
+}
+// Rebuild only today's plan. Existing counts survive target/step changes,
+// but never transfer silently to a different exercise or measurement unit.
+export function replanDay(profile,previous){
+ const old=previous||makeDay(profile),plan=clone(old.rest?profile.restPlan:profile.plan),progress={};
+ const comparableName=g=>String(g.name??"").trim().replace(/\s+/g," ").toLowerCase();
+ for(const g of plan){
+  const matching=old.plan?.find(p=>p.id===g.id&&p.unit===g.unit&&comparableName(p)===comparableName(g));
+  const count=old.progress?.[g.id];
+  if(matching&&Number.isFinite(count)&&count>=0)progress[g.id]=count;
+ }
+ const next={...old,plan,progress,rest:!!old.rest,started:Object.values(progress).some(n=>n>0)};
+ if(!result(next).complete)next.bonus=false;
+ return next;
+}
 export function totals(foods){const keys=["kcal","protein","carbs","fat","fiber","sugar","sodium","potassium","calcium","iron","vitc"];return Object.fromEntries(keys.map(k=>[k,{value:foods.reduce((sum,f)=>sum+(Number.isFinite(f.nutrients?.[k])?f.nutrients[k]*f.grams/100:0),0),missing:foods.filter(f=>!Number.isFinite(f.nutrients?.[k])).length}]))}
 export function summarizeRows(rows){const map={};for(const r of rows){if(!map[r.uid])map[r.uid]={uid:r.uid,name:r.name,total:0,days:{}};const p=map[r.uid];if(!p.days[r.date]){p.days[r.date]=r;p.total+=r.points;}}return Object.values(map).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name))}

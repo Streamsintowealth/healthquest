@@ -1,5 +1,5 @@
 import {firebaseConfig} from "./firebase-config.js";
-import {TZ,clone,id,dateKey,shiftDay,weekStart,weekDays,formatDay,defaultProfile,defaultPlan,makeDay,result,hasActivity,streak,xp,levelFor,normalizeGoal,summarizeRows} from "./model.js";
+import {TZ,clone,id,dateKey,shiftDay,weekStart,weekDays,formatDay,defaultProfile,defaultPlan,makeDay,result,hasActivity,streak,xp,levelFor,normalizeGoal,goalMinimum,replanDay,summarizeRows} from "./model.js?v=4";
 import {avatarChoices,defaultAvatarPrefs,validPrefs,validAvatar,drawAvatar,photoAvatar} from "./avatar.js?v=2";
 
 const $=id=>document.getElementById(id);
@@ -44,7 +44,7 @@ function render(){const visible=signedIn();
  $("bonusLabel").textContent="+"+r.bonus+" bonus";$("bonusLabel").hidden=!r.bonus;$("healthFill").style.width=r.base+"%";$("healthTrack").setAttribute("aria-valuenow",r.base);
  $("healthCaption").textContent=r.complete?(r.bonus?"Daily quest + bonus complete!":"Daily quest complete."):(r.done+" of "+d.plan.length+" goals complete");
  $("levelNumber").textContent=level;$("xpLabel").textContent=fmt(allxp)+" XP";$("xpFill").style.width=(allxp%100)+"%";
- $("workoutList").innerHTML=d.plan.map(g=>{const amount=d.progress[g.id]||0,done=amount>=g.target;return '<div class="workout-row '+(done?'done':'')+'"><button class="check" data-goal="'+esc(g.id)+'" data-action="check" aria-label="'+esc((done?"Uncheck ":"Complete ")+g.name)+'" aria-pressed="'+done+'">'+(done?"✓":"")+'</button><div class="workout-info"><strong title="'+esc(g.name)+'">'+esc(g.name)+'</strong><small>'+ (g.unit==="check"?(done?"Complete":"To do"):esc(amount)+" / "+esc(g.target)+" "+esc(g.unit))+'</small></div>'+(g.unit==="check"?"":'<div class="stepper"><button data-goal="'+esc(g.id)+'" data-action="minus" aria-label="Remove '+esc(g.step)+' from '+esc(g.name)+'" '+(!amount?'disabled':'')+'>−</button><span>'+esc(g.step)+'</span><button data-goal="'+esc(g.id)+'" data-action="plus" aria-label="Add '+esc(g.step)+' to '+esc(g.name)+'">+</button></div>')+'</div>'}).join("");
+ $("workoutList").innerHTML=d.plan.map(g=>{const amount=d.progress[g.id]||0,done=amount>=g.target;return '<div class="workout-row '+(done?'done':'')+'"><button class="check" data-goal="'+esc(g.id)+'" data-action="check" aria-label="'+esc((done?"Uncheck ":"Complete ")+g.name)+'" aria-pressed="'+done+'">'+(done?"✓":"")+'</button><div class="workout-info"><strong title="'+esc(g.name)+'">'+esc(g.name)+'</strong><small>'+ (g.unit==="check"?(done?"Complete":"To do"):esc(amount)+" / "+esc(g.target)+" "+esc(g.unit)+(goalMinimum(g)<g.target?' <span class="minimum-note '+(amount>=goalMinimum(g)?'met':'')+'"> · min '+esc(goalMinimum(g))+(amount>=goalMinimum(g)?' ✓':'')+'</span>':''))+'</small></div>'+(g.unit==="check"?"":'<div class="stepper"><button data-goal="'+esc(g.id)+'" data-action="minus" aria-label="Remove '+esc(g.step)+' from '+esc(g.name)+'" '+(!amount?'disabled':'')+'>−</button><span>'+esc(g.step)+'</span><button data-goal="'+esc(g.id)+'" data-action="plus" aria-label="Add '+esc(g.step)+' to '+esc(g.name)+'">+</button></div>')+'</div>'}).join("");
  $("workoutFoot").innerHTML='<span class="subtle">'+(d.rest?"Recovery day":profile.level+" plan")+'</span><button class="text-btn" id="restToggle" '+(d.started?"disabled":"")+'>'+ (d.rest?"Use regular plan":"Plan a rest day")+'</button>';
  $("restToggle").onclick=()=>{if(!d.started)saveDay({...makeDay(profile,!d.rest),foods:d.foods},{publish:true})};
  $("weeklyPoints").textContent=fmt(myWeek)+" / 700";$("weekFill").style.width=Math.min(100,myWeek/7)+"%";
@@ -61,14 +61,83 @@ function render(){const visible=signedIn();
  checkReminder();
 }
 $("workoutList").addEventListener("click",async e=>{const b=e.target.closest("button[data-goal]");if(!b||!writable())return;const d=clone(current()),g=d.plan.find(x=>x.id===b.dataset.goal);if(!g)return;let n=d.progress[g.id]||0;const before=result(d);if(b.dataset.action==="check")n=n>=g.target?0:g.target;else if(b.dataset.action==="minus")n=Math.max(0,n-g.step);else n=Math.min(100000,n+g.step);d.progress[g.id]=n;d.started=true;if(!result(d).complete)d.bonus=false;if(await saveDay(d)){const after=result(d);if(!before.complete&&after.complete)toast("Daily quest complete! +"+(after.total-before.total)+" points.");else if(after.total<before.total)toast("Progress adjusted: −"+(before.total-after.total)+" points.")}});
-function goalEditor(){if(!writable())return;let draft=clone(profile.plan),rest=clone(profile.restPlan);function draw(){const rows=(goals,type)=>goals.map((g,i)=>'<div class="editor-row"><label>Goal '+(i+1)+'<input maxlength="70" data-set="'+type+'" data-index="'+i+'" data-field="name" value="'+esc(g.name)+'"></label><div class="mini"><label>Target<input type="number" min="1" max="10000" step="1" data-set="'+type+'" data-index="'+i+'" data-field="target" value="'+esc(g.target)+'"></label><label>Unit<select data-set="'+type+'" data-index="'+i+'" data-field="unit">'+["reps","sets","min","sec","check"].map(u=>'<option '+(g.unit===u?'selected':'')+'>'+u+'</option>').join("")+'</select></label><button class="icon-btn delete-goal" data-set="'+type+'" data-index="'+i+'" aria-label="Remove goal">×</button></div><label>Quick-add amount<input type="number" min="1" max="10000" data-set="'+type+'" data-index="'+i+'" data-field="step" value="'+esc(g.step)+'"></label></div>').join("");
- show("Edit your goals",'<p class="form-note">Choose goals that fit your own ability. Each goal counts equally. Once today’s workout begins, edits apply on the next day.</p><div class="stack"><span class="form-title">Regular plan</span><div id="goalRows" class="stack">'+rows(draft,"plan")+'</div><button class="button outline" id="newGoal">+ Add goal</button><span class="form-title">Recovery-day plan</span><div class="stack">'+rows(rest,"rest")+'</div><button class="button outline" id="newRest">+ Add recovery goal</button></div><button id="saveGoals" class="button primary">Save plans</button>',"goals");
- body.querySelectorAll("[data-field]").forEach(el=>el.oninput=()=>{const list=el.dataset.set==="plan"?draft:rest;list[Number(el.dataset.index)][el.dataset.field]=el.value});
- body.querySelectorAll(".delete-goal").forEach(el=>el.onclick=()=>{(el.dataset.set==="plan"?draft:rest).splice(Number(el.dataset.index),1);draw()});
- $("newGoal").onclick=()=>{if(draft.length>=12)return toast("Up to 12 daily goals.");draft.push({id:id(),name:"",target:1,unit:"reps",step:1});draw()};
- $("newRest").onclick=()=>{if(rest.length>=6)return toast("Up to six recovery goals.");rest.push({id:id(),name:"",target:1,unit:"check",step:1});draw()};
- $("saveGoals").onclick=async()=>{try{if(!draft.length||!rest.length)throw new Error("Keep at least one regular and one recovery goal.");const clean=a=>a.map(g=>normalizeGoal(g.name,g.unit==="check"?1:g.target,g.unit,g.unit==="check"?1:g.step,g.id));const old=current(),next={...profile,plan:clean(draft),restPlan:clean(rest)};if(await saveProfile(next)){if(!old.started){const nd=makeDay(next,old.rest);nd.foods=old.foods;if(!await saveDay(nd))return;}close();toast(old.started?"Plans saved for tomorrow.":"Plans saved for today.")}}catch(e){toast(e.message)}};}
- draw();}
+// A single transaction saves the account plan and today's checklist together.
+async function saveGoalPlans(plan,restPlan){
+ if(!signedIn())throw new Error("Sign in with a verified account to save your goals.");
+ const epoch=accountEpoch,uid=user.uid,date=dateKey();
+ const profileRef=F.doc(db,"users",uid),dayRef=F.doc(db,"users",uid,"days",date);
+ const saved=await F.runTransaction(db,async tx=>{
+  const pSnap=await tx.get(profileRef),dSnap=await tx.get(dayRef);
+  if(!pSnap.exists())throw new Error("Your account could not be loaded. Sign in again.");
+  const next={...defaultProfile(),...pSnap.data(),plan,restPlan};
+  const day=replanDay(next,dSnap.exists()?dSnap.data():null);
+  tx.update(profileRef,{plan,restPlan});
+  tx.set(dayRef,day);
+  return {plan,restPlan,day};
+ });
+ if(epoch!==accountEpoch||user?.uid!==uid)return false;
+ profile={...profile,plan:saved.plan,restPlan:saved.restPlan};
+ days[date]=saved.day;render();
+ // Room syncing is separate from the private save.
+ void publishScore(date,saved.day);
+ return true;
+}
+let savingGoals=false;
+function goalEditor(){
+ if(!writable())return;
+ if(savingGoals)return toast("Your goals are saving. Please wait.");
+ let draft=clone(profile.plan),rest=clone(profile.restPlan);
+ const readDraft=()=>body.querySelectorAll("[data-field]").forEach(el=>{
+  const list=el.dataset.set==="plan"?draft:rest;
+  list[Number(el.dataset.index)][el.dataset.field]=el.value;
+ });
+ function draw(){
+  const rows=(goals,type)=>goals.map((g,i)=>{
+   const attrs=' data-set="'+type+'" data-index="'+i+'" data-field="';
+   const input=(field,label,extra="")=>'<label>'+label+'<input type="number" min="1" max="10000" step="1"'+attrs+field+'" value="'+esc(g[field]??"")+'" '+extra+'></label>';
+   return '<div class="editor-row"><div class="goal-editor-top"><label>Exercise name<input maxlength="70" required'+attrs+'name" value="'+esc(g.name)+'" placeholder="e.g. Push ups"></label><button type="button" class="icon-btn delete-goal" data-set="'+type+'" data-index="'+i+'" aria-label="Remove goal">×</button></div><div class="goal-editor-grid"><label>Unit<select'+attrs+'unit">'+["reps","sets","min","sec","check"].map(u=>'<option '+(g.unit===u?'selected':'')+'>'+u+'</option>').join("")+'</select></label>'+input("target","Daily target",'required')+input("minimum","Daily minimum (optional)",'placeholder="Same as target"')+input("step","Quick-add per tap",'required')+'</div><p class="form-note goal-check-note" '+(g.unit==="check"?"":"hidden")+'>Check-off goals count as one completed activity.</p></div>';
+  }).join("");
+  show("Edit your goals",'<form id="goalForm" class="stack" novalidate><p class="form-note">Set a daily target, an optional minimum and the amount each + tap adds. Save updates today and future days. Counts for unchanged exercises are kept; past days stay unchanged.</p><div class="stack"><span class="form-title">Regular plan</span><div class="stack">'+rows(draft,"plan")+'</div><button type="button" class="button outline" id="newGoal">+ Add goal</button><span class="form-title">Recovery-day plan</span><div class="stack">'+rows(rest,"rest")+'</div><button type="button" class="button outline" id="newRest">+ Add recovery goal</button></div><div class="goal-save-bar"><p class="inline-message" id="goalSaveMessage" role="status" aria-live="polite" hidden></p><button id="saveGoals" type="submit" class="button primary">Save goals</button></div></form>',"goals");
+  const setUnitFields=(el)=>{
+   const row=el.closest(".editor-row"),check=el.value==="check";
+   for(const field of ["target","minimum","step"]){
+    const input=row.querySelector('[data-field="'+field+'"]');
+    input.disabled=check;input.closest("label").hidden=check;
+   }
+   row.querySelector(".goal-check-note").hidden=!check;
+  };
+  body.querySelectorAll('select[data-field="unit"]').forEach(el=>{setUnitFields(el);el.onchange=()=>{readDraft();setUnitFields(el)}});
+  body.querySelectorAll(".delete-goal").forEach(el=>el.onclick=()=>{readDraft();(el.dataset.set==="plan"?draft:rest).splice(Number(el.dataset.index),1);draw()});
+  $("newGoal").onclick=()=>{readDraft();if(draft.length>=12)return toast("Up to 12 daily goals.");draft.push({id:id(),name:"",target:1,minimum:"",unit:"reps",step:1});draw()};
+  $("newRest").onclick=()=>{readDraft();if(rest.length>=6)return toast("Up to six recovery goals.");rest.push({id:id(),name:"",target:1,minimum:"",unit:"check",step:1});draw()};
+  const form=$("goalForm"),save=$("saveGoals"),message=$("goalSaveMessage");
+  const showMessage=s=>{message.textContent=s;message.hidden=false};
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   if(savingGoals)return;
+   try{
+    readDraft();
+    if(!draft.length||!rest.length)throw new Error("Keep at least one regular and one recovery goal.");
+    const clean=a=>a.map(g=>normalizeGoal(g.name,g.target,g.unit,g.step,g.id,g.minimum));
+    const plan=clean(draft),restPlan=clean(rest);
+    savingGoals=true;form.querySelectorAll("button,input,select").forEach(el=>el.disabled=true);
+    save.textContent="Saving…";showMessage("Saving to your account…");
+    if(await saveGoalPlans(plan,restPlan)){
+     if(form.isConnected&&activeDialog==="goals")close();
+     toast("Goals saved for today and future days.");
+    }
+   }catch(err){
+    console.warn(err);
+    // Keep the draft visible even if the network or Firebase write fails.
+    if(form.isConnected)showMessage(err?.code?"Could not save to Firebase. Check your connection and sign-in, then try again.":err.message||"Could not save goals. Please try again.");
+   }finally{
+    savingGoals=false;
+    if(form.isConnected){form.querySelectorAll("button,input,select").forEach(el=>el.disabled=false);body.querySelectorAll('select[data-field="unit"]').forEach(setUnitFields);save.textContent="Save goals"}
+   }
+  };
+ }
+ draw();
+}
 $("editGoals").onclick=goalEditor;
 function settings(){if(!writable())return;show("Your settings",'<form id="settingsForm" class="stack"><label>Display name<input id="displayName" required maxlength="40" value="'+esc(profile.name)+'"></label><label>Fitness level<select id="fitnessLevel">'+["Returning","Beginner","Intermediate","Advanced","Custom"].map(x=>'<option '+(profile.level===x?'selected':'')+'>'+x+'</option>').join("")+'</select></label><p class="form-note">Level is descriptive. Customize your own goals rather than forcing a fixed number of repetitions.</p><label>Optional daily bonus activity<input id="bonusActivity" maxlength="80" required value="'+esc(profile.bonus)+'"></label><p class="form-note">Choose recovery, mobility or another comfortable planned activity. Extra reps beyond a goal never increase points.</p><button id="editPlanSettings" type="button" class="button outline">Edit regular and recovery plans</button><button id="editAvatarSettings" type="button" class="button outline">Customize avatar</button><button type="submit" class="button primary">Save settings</button></form>',"settings");
  $("editPlanSettings").onclick=goalEditor;$("editAvatarSettings").onclick=avatarEditor;$("settingsForm").onsubmit=async e=>{e.preventDefault();const d=current(),next={...profile,name:$("displayName").value.trim(),level:$("fitnessLevel").value,bonus:$("bonusActivity").value.trim()};if(!next.name||!next.bonus)return toast("Enter a name and bonus activity.");if(await saveProfile(next)){if(!d.started){const nd={...clone(d),bonusLabel:next.bonus};await saveDay(nd,{publish:false})}if(room)await publishScore(today,current());close();toast("Settings saved.")}}}
@@ -86,7 +155,7 @@ $("settingsBtn").onclick=settings;
 $("bonusBtn").onclick=()=>{if(!writable())return;const d=current(),r=result(d);show("Daily bonus",'<p class="form-title">+20 points • '+esc(d.bonusLabel||profile.bonus)+'</p><p class="form-note">After completing your regular or recovery-day plan, you may record one additional comfortable planned activity. Never push through pain or exercise just to earn a bonus. Extra volume does not earn more points.</p><button id="claimBonus" class="button '+(d.bonus?'outline':'primary')+'" '+(!r.complete?'disabled':'')+'>'+(d.bonus?'Undo bonus':r.complete?'Mark bonus complete':'Complete daily plan first')+'</button>',"bonus");$("claimBonus").onclick=async()=>{const nd=clone(current());if(!result(nd).complete)return;nd.bonus=!nd.bonus;if(await saveDay(nd)){close();toast(nd.bonus?"+20 bonus points!":"Bonus removed.")}}}
 $("streakBtn").onclick=()=>{if(!writable())return;const ds=Object.keys(days).sort().reverse().slice(0,14);show("Your consistency",'<p class="form-title">'+streak(days,today)+'-day current streak</p><p class="form-note">A day counts when your personalized plan is complete, including a planned recovery day. Missing a day ends the streak; your earned XP remains.</p>'+ (ds.length?'<table class="detail-table">'+ds.map(k=>'<tr><td>'+formatDay(k,{month:"short",day:"numeric",weekday:"short"})+'</td><td>'+result(days[k]).total+' points'+(result(days[k]).complete?' ✓':'')+'</td></tr>').join("")+'</table>':'<p class="subtle">Your daily history will appear here.</p>'),"streak")}
 $("milestoneBtn").onclick=()=>{if(!writable())return;const n=Object.values(days).filter(d=>result(d).complete).length;show("Milestones",'<p class="form-title">'+n+' completed '+(n===1?'day':'days')+' • Level '+levelFor(xp(days))+'</p><div class="badge-row">'+[1,3,7,14,30,60,100,200,365].map(k=>'<span class="chip">'+(n>=k?'✓ ':'○ ')+k+' '+(k===1?'day':'days')+'</span>').join("")+'</div><p class="form-note">Earn 100 XP for a complete daily plan. An optional bonus adds 20 XP. Every 100 XP raises your level by one.</p>',"milestone")}
-$("howBtn").onclick=()=>show("How points work",'<ul class="list-simple"><li>Each person chooses their own achievable goals. Every goal is weighted equally; completing all earns 100 daily points.</li><li>Partial progress earns proportional points. Unchecking removes those points. Missed goals earn zero; no debt or punishments.</li><li>One optional planned activity adds up to 20 points after all daily goals are complete. Extra reps do not score.</li><li>Once a workout begins, changes apply tomorrow. Planned recovery days compete on equal terms.</li><li>Weekly winner: highest total from Monday through Sunday, Eastern Time. Ties are shared wins. Maximum 840 points/week.</li><li>Scores are self-reported. The bar shows habit progress, not physical health.</li></ul>',"how");
+$("howBtn").onclick=()=>show("How points work",'<ul class="list-simple"><li>Each person chooses their own achievable goals. Every goal is weighted equally; completing all earns 100 daily points.</li><li>Partial progress earns proportional points. Unchecking removes those points. Missed goals earn zero; no debt or punishments.</li><li>One optional planned activity adds up to 20 points after all daily goals are complete. Extra reps do not score.</li><li>Goal edits update today and future days; previous days are unchanged. Minimums are optional checkpoints; the daily target determines points. Planned recovery days compete on equal terms.</li><li>Weekly winner: highest total from Monday through Sunday, Eastern Time. Ties are shared wins. Maximum 840 points/week.</li><li>Scores are self-reported. The bar shows habit progress, not physical health.</li></ul>',"how");
 function checkReminder(){const now=new Date(),time=now.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:TZ}),due=signedIn()&&profile.reminderOn&&time>=profile.reminder&&!result(current()).complete&&reminderDismiss!==today;$("reminderBanner").hidden=!due;if(due&&lastReminder!==today){lastReminder=today;if(globalThis.Notification?.permission==="granted"){try{new Notification("Health Quest",{body:"Time for your daily quest. Choose a comfortable activity."})}catch{}}}}
 $("dismissReminder").onclick=()=>{reminderDismiss=today;checkReminder()};
 function reminders(){if(!writable())return;show("Daily reminders",'<form id="reminderForm" class="stack"><label><input type="checkbox" id="remOn" '+(profile.reminderOn?"checked":"")+' style="vertical-align:middle"> Daily in-app reminder</label><label>Reminder time (Eastern Time)<input type="time" id="remTime" required value="'+esc(profile.reminder)+'"></label><p class="form-note">In-app/browser reminders require this page to be open. Import a recurring calendar event for reminders when the website is closed.</p><button type="button" class="button outline" id="notifyPermit">Enable browser notifications</button><button type="button" id="calendarDownload" class="button outline">Download calendar reminder (.ics)</button><button class="button primary" type="submit">Save reminder</button></form>',"reminder");
