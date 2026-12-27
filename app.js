@@ -1,5 +1,5 @@
 import {firebaseConfig} from "./firebase-config.js";
-import {TZ,clone,id,dateKey,shiftDay,weekStart,weekDays,formatDay,defaultProfile,defaultPlan,makeDay,result,hasActivity,streak,xp,levelFor,normalizeGoal,goalMinimum,replanDay,summarizeRows} from "./model.js?v=4";
+import {TZ,clone,id,dateKey,shiftDay,weekStart,weekDays,formatDay,defaultProfile,defaultPlan,makeDay,result,hasActivity,streak,xp,levelFor,normalizeGoal,normalizeStep,goalMinimum,replanDay,summarizeRows} from "./model.js?v=5";
 import {avatarChoices,defaultAvatarPrefs,validPrefs,validAvatar,drawAvatar,photoAvatar} from "./avatar.js?v=2";
 
 const $=id=>document.getElementById(id);
@@ -44,7 +44,7 @@ function render(){const visible=signedIn();
  $("bonusLabel").textContent="+"+r.bonus+" bonus";$("bonusLabel").hidden=!r.bonus;$("healthFill").style.width=r.base+"%";$("healthTrack").setAttribute("aria-valuenow",r.base);
  $("healthCaption").textContent=r.complete?(r.bonus?"Daily quest + bonus complete!":"Daily quest complete."):(r.done+" of "+d.plan.length+" goals complete");
  $("levelNumber").textContent=level;$("xpLabel").textContent=fmt(allxp)+" XP";$("xpFill").style.width=(allxp%100)+"%";
- $("workoutList").innerHTML=d.plan.map(g=>{const amount=d.progress[g.id]||0,done=amount>=g.target;return '<div class="workout-row '+(done?'done':'')+'"><button class="check" data-goal="'+esc(g.id)+'" data-action="check" aria-label="'+esc((done?"Uncheck ":"Complete ")+g.name)+'" aria-pressed="'+done+'">'+(done?"✓":"")+'</button><div class="workout-info"><strong title="'+esc(g.name)+'">'+esc(g.name)+'</strong><small>'+ (g.unit==="check"?(done?"Complete":"To do"):esc(amount)+" / "+esc(g.target)+" "+esc(g.unit)+(goalMinimum(g)<g.target?' <span class="minimum-note '+(amount>=goalMinimum(g)?'met':'')+'"> · min '+esc(goalMinimum(g))+(amount>=goalMinimum(g)?' ✓':'')+'</span>':''))+'</small></div>'+(g.unit==="check"?"":'<div class="stepper"><button data-goal="'+esc(g.id)+'" data-action="minus" aria-label="Remove '+esc(g.step)+' from '+esc(g.name)+'" '+(!amount?'disabled':'')+'>−</button><span>'+esc(g.step)+'</span><button data-goal="'+esc(g.id)+'" data-action="plus" aria-label="Add '+esc(g.step)+' to '+esc(g.name)+'">+</button></div>')+'</div>'}).join("");
+ $("workoutList").innerHTML=d.plan.map(g=>{const amount=d.progress[g.id]||0,done=amount>=g.target;return '<div class="workout-row '+(done?'done':'')+'"><button class="check" data-goal="'+esc(g.id)+'" data-action="check" aria-label="'+esc((done?"Uncheck ":"Complete ")+g.name)+'" aria-pressed="'+done+'">'+(done?"✓":"")+'</button><div class="workout-info"><strong title="'+esc(g.name)+'">'+esc(g.name)+'</strong><small>'+ (g.unit==="check"?(done?"Complete":"To do"):esc(amount)+" / "+esc(g.target)+" "+esc(g.unit)+(goalMinimum(g)<g.target?' <span class="minimum-note '+(amount>=goalMinimum(g)?'met':'')+'"> · min '+esc(goalMinimum(g))+(amount>=goalMinimum(g)?' ✓':'')+'</span>':''))+'</small></div>'+(g.unit==="check"?"":'<div class="stepper"><button data-goal="'+esc(g.id)+'" data-action="minus" aria-label="Remove '+esc(g.step)+' from '+esc(g.name)+'" '+(!amount?'disabled':'')+'>−</button><button type="button" class="interval-btn" data-goal="'+esc(g.id)+'" data-action="interval" aria-label="Change '+esc(g.name)+' interval, currently '+esc(g.step)+' '+esc(g.unit)+'" title="Change + / − interval">'+esc(g.step)+'<span aria-hidden="true" class="interval-caret">▾</span></button><button data-goal="'+esc(g.id)+'" data-action="plus" aria-label="Add '+esc(g.step)+' to '+esc(g.name)+'">+</button></div>')+'</div>'}).join("");
  $("workoutFoot").innerHTML='<span class="subtle">'+(d.rest?"Recovery day":profile.level+" plan")+'</span><button class="text-btn" id="restToggle" '+(d.started?"disabled":"")+'>'+ (d.rest?"Use regular plan":"Plan a rest day")+'</button>';
  $("restToggle").onclick=()=>{if(!d.started)saveDay({...makeDay(profile,!d.rest),foods:d.foods},{publish:true})};
  $("weeklyPoints").textContent=fmt(myWeek)+" / 700";$("weekFill").style.width=Math.min(100,myWeek/7)+"%";
@@ -60,7 +60,7 @@ function render(){const visible=signedIn();
  $("bonusStatus").textContent=r.bonus?"+20 earned":"+20 available";
  checkReminder();
 }
-$("workoutList").addEventListener("click",async e=>{const b=e.target.closest("button[data-goal]");if(!b||!writable())return;const d=clone(current()),g=d.plan.find(x=>x.id===b.dataset.goal);if(!g)return;let n=d.progress[g.id]||0;const before=result(d);if(b.dataset.action==="check")n=n>=g.target?0:g.target;else if(b.dataset.action==="minus")n=Math.max(0,n-g.step);else n=Math.min(100000,n+g.step);d.progress[g.id]=n;d.started=true;if(!result(d).complete)d.bonus=false;if(await saveDay(d)){const after=result(d);if(!before.complete&&after.complete)toast("Daily quest complete! +"+(after.total-before.total)+" points.");else if(after.total<before.total)toast("Progress adjusted: −"+(before.total-after.total)+" points.")}});
+$("workoutList").addEventListener("click",async e=>{const b=e.target.closest("button[data-goal]");if(!b||!writable())return;const d=clone(current()),g=d.plan.find(x=>x.id===b.dataset.goal);if(!g)return;if(b.dataset.action==="interval"){intervalEditor(g);return}let n=d.progress[g.id]||0;const before=result(d);if(b.dataset.action==="check")n=n>=g.target?0:g.target;else if(b.dataset.action==="minus")n=Math.max(0,n-g.step);else n=Math.min(100000,n+g.step);d.progress[g.id]=n;d.started=true;if(!result(d).complete)d.bonus=false;if(await saveDay(d)){const after=result(d);if(!before.complete&&after.complete)toast("Daily quest complete! +"+(after.total-before.total)+" points.");else if(after.total<before.total)toast("Progress adjusted: −"+(before.total-after.total)+" points.")}});
 // A single transaction saves the account plan and today's checklist together.
 async function saveGoalPlans(plan,restPlan){
  if(!signedIn())throw new Error("Sign in with a verified account to save your goals.");
@@ -81,6 +81,60 @@ async function saveGoalPlans(plan,restPlan){
  // Room syncing is separate from the private save.
  void publishScore(date,saved.day);
  return true;
+}
+// Edit the interval for one workout without touching any logged progress or score.
+async function saveGoalInterval(goal,amount){
+ if(!signedIn())throw new Error("Sign in with a verified account to save your interval.");
+ const step=normalizeStep(amount),epoch=accountEpoch,uid=user.uid,date=dateKey();
+ const profileRef=F.doc(db,"users",uid),dayRef=F.doc(db,"users",uid,"days",date);
+ const same=g=>g.id===goal.id&&g.unit===goal.unit&&g.name.trim().toLowerCase()===goal.name.trim().toLowerCase();
+ const saved=await F.runTransaction(db,async tx=>{
+  const pSnap=await tx.get(profileRef),dSnap=await tx.get(dayRef);
+  if(!pSnap.exists())throw new Error("Your account could not be loaded. Sign in again.");
+  const latest={...defaultProfile(),...pSnap.data()};
+  const day=dSnap.exists()?dSnap.data():makeDay(latest);
+  if(!day.plan.some(same))throw new Error("This workout has changed. Close the editor and try again.");
+  const key=day.rest?"restPlan":"plan",persisted=latest[key].some(same);
+  const nextPlan=latest[key].map(g=>same(g)?{...g,step}:g);
+  const nextDay={...day,plan:day.plan.map(g=>same(g)?{...g,step}:g)};
+  if(persisted)tx.update(profileRef,{[key]:nextPlan});
+  tx.set(dayRef,nextDay);
+  return {key,nextPlan,nextDay,persisted};
+ });
+ if(epoch!==accountEpoch||user?.uid!==uid)return null;
+ if(saved.persisted)profile={...profile,[saved.key]:saved.nextPlan};
+ days[date]=saved.nextDay;render();
+ return saved;
+}
+let savingInterval=false;
+function intervalEditor(goal){
+ if(!writable()||goal.unit==="check")return;
+ if(savingInterval)return toast("Your interval is saving. Please wait.");
+ const unit=goal.unit,options=[1,2,5,10,15,20,25,30,50,100];
+ show("Set + / − interval",'<form id="intervalForm" class="stack" novalidate><p class="form-title">'+esc(goal.name)+'</p><p class="form-note">Choose how many '+esc(unit)+' each tap of + or − adds or subtracts.</p><div class="interval-options" role="group" aria-label="Quick interval choices">'+options.map(n=>'<button type="button" class="interval-option '+(Number(goal.step)===n?'selected':'')+'" data-interval="'+n+'" aria-pressed="'+(Number(goal.step)===n)+'">'+n+'</button>').join("")+'</div><label>Custom interval ('+esc(unit)+')<input id="intervalAmount" type="number" min="1" max="10000" step="1" inputmode="numeric" value="'+esc(goal.step)+'"></label><p class="inline-message" id="intervalMessage" role="status" aria-live="polite" hidden></p><button id="saveInterval" class="button primary" type="submit">Save interval</button></form>',"interval");
+ const form=$("intervalForm"),input=$("intervalAmount"),button=$("saveInterval"),message=$("intervalMessage"),choices=form.querySelectorAll("[data-interval]");
+ const update=()=>{choices.forEach(el=>{const selected=Number(input.value)===Number(el.dataset.interval);el.classList.toggle("selected",selected);el.setAttribute("aria-pressed",String(selected))});message.hidden=true};
+ choices.forEach(el=>el.onclick=()=>{input.value=el.dataset.interval;update()});
+ input.oninput=update;
+ form.onsubmit=async e=>{
+  e.preventDefault();if(savingInterval)return;
+  try{
+   const amount=normalizeStep(input.value);
+   savingInterval=true;form.querySelectorAll("button,input").forEach(el=>el.disabled=true);
+   button.textContent="Saving…";message.textContent="Saving to your account…";message.hidden=false;
+   const saved=await saveGoalInterval(goal,amount);
+   if(saved){
+    if(form.isConnected&&activeDialog==="interval")close();
+    toast(saved.persisted?"Interval saved: + / − "+amount+" "+unit+".":"Interval saved for today. Edit your regular plan to apply it to future days.");
+   }
+  }catch(err){
+   console.warn(err);
+   if(form.isConnected){message.textContent=err?.code?"Could not save your interval. Check your connection and try again.":err.message||"Could not save your interval.";message.hidden=false}
+  }finally{
+   savingInterval=false;
+   if(form.isConnected){form.querySelectorAll("button,input").forEach(el=>el.disabled=false);button.textContent="Save interval"}
+  }
+ };
 }
 let savingGoals=false;
 function goalEditor(){

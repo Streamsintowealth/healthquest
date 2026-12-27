@@ -82,3 +82,11 @@
 .minimum-note{color:var(--muted);font-size:.94em}
 .minimum-note.met{color:#d6e9ad}
 @media(max-width:340px){.goal-editor-grid{grid-template-columns:1fr}}
+
+/* The centered number is an interval selector, not just a label. */
+.stepper .interval-btn{display:flex;align-items:center;justify-content:center;gap:3px;height:34px;min-width:36px;padding:0 5px;font-size:13px;font-weight:700;color:var(--gold);background:#152b23;border:1px solid #526b56;font-variant-numeric:tabular-nums}
+.stepper .interval-btn .interval-caret{font-size:10px;line-height:1;min-width:0;color:var(--gold)}
+.interval-options{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.interval-option{border:1px solid var(--line);background:#18362b;border-radius:9px;min-height:43px;color:var(--ink);font-weight:700}
+.interval-option.selected{border-color:var(--gold);background:#3e4730;color:#ffe1a2;box-shadow:inset 0 0 0 1px var(--gold)}
+@media(max-width:340px){.stepper{gap:3px}.stepper .interval-btn{min-width:30px;padding:0 3px}.interval-options{grid-template-columns:repeat(4,minmax(0,1fr))}}
