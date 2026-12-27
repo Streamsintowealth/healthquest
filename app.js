@@ -38,21 +38,21 @@ function workoutSummary(g,amount){
  return main+checkpoint+reps;
 }
 function render(){const visible=signedIn();
- $("publicLanding").hidden=visible;$("memberHero").hidden=!visible;$("memberFooter").hidden=!visible;$("signInGate").hidden=visible;$("heroMain").hidden=!visible;$("dashboard").hidden=!visible;$("achievements").hidden=!visible;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;
+ $("publicLanding").hidden=visible;$("memberHero").hidden=!visible;$("memberFooter").hidden=!visible;$("signInGate").hidden=visible;$("heroMain").hidden=!visible;$("dashboard").hidden=!visible;$("achievements").hidden=!visible;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;$("memberNav").hidden=!visible;$("myAvatarBtn").hidden=!visible;$("partnerDaily").hidden=!visible||!room;
  $("syncBadge").textContent=visible?"Cloud account":!configured?"Setup needed":!authResolved?"Connecting…":user&&!user.emailVerified?"Verify email":user?"Loading account":"Sign-in required";
  $("accountBtn").textContent=user?(user.emailVerified?"Account":"Verify email"):"Sign in";
  $("heroTitle").textContent=visible?"Your daily quest":"Health Quest";
  $("gateNote").textContent=!configured?"Connect Firebase to enable secure accounts.":!authResolved?"Connecting securely…":user&&!user.emailVerified?"Verify your email, then sign in again to begin.":user?"Loading your personal dashboard…":"Sign in or create an account to begin your quest.";
  $("gateSignIn").textContent=user?(user.emailVerified?"Account options":"Verify email"):"Sign in / Create account";
- $("todayDate").textContent=formatDay(today,{weekday:"long",month:"long",day:"numeric"}).toUpperCase();
+ $("todayDate").textContent=formatDay(today,{weekday:"long",month:"long",day:"numeric"});
  if(!visible){$("greeting").textContent="Small steps. Stronger together.";$("reminderBanner").hidden=true;
  for(const key of ["workoutList","workoutFoot","rankList","weekDots","myAvatarBtn","partnerAvatar","healthNumber","partnerNumber","myName","partnerName","healthCaption","partnerCaption","levelNumber","xpLabel","weeklyPoints","challengeName","streak","milestone","milestoneSub","bonusStatus","bonusLabel"])$(key).textContent="";
  for(const key of ["healthFill","partnerFill","xpFill","weekFill"])$(key).style.width="0%";
  $("healthTrack").setAttribute("aria-valuenow","0");return}
  const d=current(),r=result(d),allxp=xp(days),level=levelFor(allxp),s=streak(days,today),dayList=weekDays(today);const myWeek=dayList.reduce((a,k)=>a+result(days[k]).total,0);
- $("todayDate").textContent=formatDay(today,{weekday:"long",month:"long",day:"numeric"}).toUpperCase();
+ $("todayDate").textContent=formatDay(today,{weekday:"long",month:"long",day:"numeric"});
  $("greeting").textContent=(profile.name==="You"?"Small steps. Stronger together.":"Good to see you, "+profile.name+".");
- $("myName").textContent=profile.name;$("myAvatarBtn").innerHTML=avatarMarkup(profile.avatar,profile.name);$("healthNumber").innerHTML=fmt(r.base)+"<span>/100</span>";
+ $("myName").textContent=profile.name;$("myAvatarBtn").innerHTML=avatarMarkup(profile.avatar,profile.name);$("healthNumber").innerHTML=fmt(r.base)+"<span>%</span>";
  $("bonusLabel").textContent="+"+r.bonus+" bonus";$("bonusLabel").hidden=!r.bonus;$("healthFill").style.width=r.base+"%";$("healthTrack").setAttribute("aria-valuenow",r.base);
  $("healthCaption").textContent=r.complete?(r.bonus?"Daily quest + bonus complete!":"Daily quest complete."):(r.done+" of "+d.plan.length+" goals complete");
  $("levelNumber").textContent=level;$("xpLabel").textContent=fmt(allxp)+" XP";$("xpFill").style.width=(allxp%100)+"%";
@@ -61,7 +61,7 @@ function render(){const visible=signedIn();
  $("restToggle").onclick=()=>{if(!d.started)saveDay({...makeDay(profile,!d.rest),foods:d.foods},{publish:true})};
  $("weeklyPoints").textContent=fmt(myWeek)+" / 700";$("weekFill").style.width=Math.min(100,myWeek/7)+"%";
  $("weekRange").textContent=formatDay(dayList[0])+" – "+formatDay(dayList[6])+" • ET";
- $("weekDots").innerHTML=dayList.map((day,i)=>'<div class="day-dot '+(result(days[day]).complete?"completed":result(days[day]).total?"partial":"")+(day===today?" today":"")+'"><i></i>'+["M","T","W","T","F","S","S"][i]+'</div>').join("");
+ $("weekDots").innerHTML=dayList.map((day,i)=>'<div class="day-dot '+(result(days[day]).complete?"completed":result(days[day]).total?"partial":"")+(day===today?" today":"")+'"><i></i>'+["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i]+'</div>').join("");
  $("challengeName").textContent=room?.challenge||"Consistency challenge";
  const rows=summarizeRows(scores.filter(x=>dayList.includes(x.date))),partnerRows=rows.filter(x=>x.uid!==user?.uid),p=partnerRows[0],pr=p?.days[today];
  $("partnerName").textContent=p?.name||"Your teammate";$("partnerAvatar").innerHTML=avatarMarkup(p?roomAvatars[p.uid]:"",p?.name||"?");$("partnerNumber").innerHTML=pr?fmt(pr.points)+"<span>/100</span>":"—";$("partnerFill").style.width=Math.min(100,pr?.points||0)+"%";$("partnerCaption").textContent=pr?(pr.points>100?"Daily quest + bonus complete":pr.points===100?"Daily quest complete":"Working on today's goals"):(room?"Waiting for today's check-in":"Invite someone to compete.");
@@ -261,7 +261,7 @@ function avatarEditor(){if(!writable())return;let prefs=validPrefs(profile.avata
  $("avatarUpload").onchange=async e=>{const input=e.target,epoch=accountEpoch;try{const next=await photoAvatar(input.files[0]);if(activeDialog==="avatar"&&input.isConnected&&epoch===accountEpoch){image=next;preview()}}catch(e){toast(e.message)}};
  $("saveAvatar").onclick=async()=>{if(await saveProfile({...profile,avatar:image,avatarPrefs:prefs})){close();toast("Avatar saved.")}};if(!image)create();
 }
-$("myAvatarBtn").onclick=avatarEditor;$("avatarEditText").onclick=avatarEditor;
+$("progressNav").onclick=()=>{$("streakBtn").click()};$("myAvatarBtn").onclick=avatarEditor;$("avatarEditText").onclick=avatarEditor;
 $("settingsBtn").onclick=settings;
 $("bonusBtn").onclick=()=>{if(!writable())return;const d=current(),r=result(d);show("Daily bonus",'<p class="form-title">+20 points • '+esc(d.bonusLabel||profile.bonus)+'</p><p class="form-note">After completing your regular or recovery-day plan, you may record one additional comfortable planned activity. Never push through pain or exercise just to earn a bonus. Extra volume does not earn more points.</p><button id="claimBonus" class="button '+(d.bonus?'outline':'primary')+'" '+(!r.complete?'disabled':'')+'>'+(d.bonus?'Undo bonus':r.complete?'Mark bonus complete':'Complete daily plan first')+'</button>',"bonus");$("claimBonus").onclick=async()=>{const nd=clone(current());if(!result(nd).complete)return;nd.bonus=!nd.bonus;if(await saveDay(nd)){close();toast(nd.bonus?"+20 bonus points!":"Bonus removed.")}}}
 $("streakBtn").onclick=()=>{if(!writable())return;const ds=Object.keys(days).sort().reverse().slice(0,14);show("Your consistency",'<p class="form-title">'+streak(days,today)+'-day current streak</p><p class="form-note">A day counts when your personalized plan is complete, including a planned recovery day. Missing a day ends the streak; your earned XP remains.</p>'+ (ds.length?'<table class="detail-table">'+ds.map(k=>'<tr><td>'+formatDay(k,{month:"short",day:"numeric",weekday:"short"})+'</td><td>'+result(days[k]).total+' points'+(result(days[k]).complete?' ✓':'')+'</td></tr>').join("")+'</table>':'<p class="subtle">Your daily history will appear here.</p>'),"streak")}
