@@ -13,6 +13,37 @@ let accountEpoch=0;
 let toastTimer,reminderDismiss="",lastReminder="",activeDialog="";
 const dialog=$("modal"),body=$("modalBody");
 function toast(s){$("toast").textContent=s;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,3600)}
+let rewardTimer,recentReward=null;
+function clearReward(){
+ clearTimeout(rewardTimer);recentReward=null;
+ $("gameFeedback").hidden=true;
+ $("gameFeedbackTitle").textContent="";$("gameFeedbackDetail").textContent="";
+}
+function rewardFeedback(before,after,xpBefore,goalComplete=false,bonusClaim=false){
+ if(!signedIn())return;
+ const delta=after.total-before.total,oldLevel=levelFor(xpBefore),newLevel=levelFor(xpBefore+delta);
+ const questComplete=!before.complete&&after.complete,levelUp=newLevel>oldLevel;
+ if(!delta&&!goalComplete&&!questComplete&&!bonusClaim)return;
+ const now=Date.now(),recent=recentReward&&now-recentReward.at<1250&&recentReward.delta>0&&delta>=0?recentReward:null;
+ const accumulated=(recent?.delta||0)+delta;
+ const level=Math.max(levelUp?newLevel:0,recent?.level||0);
+ const quest=questComplete||!!recent?.quest,bonus=bonusClaim||!!recent?.bonus,goal=goalComplete||!!recent?.goal;
+ recentReward={at:now,delta:accumulated,level,quest,bonus,goal};
+ const title=level?"LEVEL UP • "+level:quest?"Daily quest complete!":bonus?"Bonus claimed!":goal?"Workout complete!":delta<0?"Progress adjusted":"XP earned";
+ const amount=accumulated>0?"+"+fmt(accumulated)+" XP":accumulated<0?"−"+fmt(-accumulated)+" XP":"Progress saved";
+ const detail=amount+(level&&quest?" · Daily quest complete":level&&bonus?" · Bonus claimed":"");
+ const box=$("gameFeedback");
+ $("gameFeedbackTitle").textContent=title;$("gameFeedbackDetail").textContent=detail;
+ box.className="game-feedback"+(level||quest||bonus?" major":goal?" complete":delta<0?" adjust":"");
+ box.hidden=false;
+ clearTimeout(rewardTimer);rewardTimer=setTimeout(clearReward,level||quest||bonus?3600:2000);
+}
+// Render a small, capped workout progress meter without modifying stored progress.
+function workoutMeter(g,amount){
+ if(g.unit==="check")return "";
+ const pc=Math.max(0,Math.min(100,Math.round(100*amount/g.target)));
+ return '<span class="goal-mini-track" aria-hidden="true"><i style="width:'+pc+'%"></i></span>';
+}
 function error(e){console.warn(e);$("errorText").textContent=e?.message||String(e);$("errorBanner").hidden=false}
 $("dismissError").onclick=()=>$("errorBanner").hidden=true;
 function show(title,html,key=""){activeDialog=key;$("modalTitle").textContent=title;body.innerHTML=html;if(!dialog.open)dialog.showModal()}
@@ -45,18 +76,19 @@ function render(){const visible=signedIn();
  $("gateNote").textContent=!configured?"Connect Firebase to enable secure accounts.":!authResolved?"Connecting securely…":user&&!user.emailVerified?"Verify your email, then sign in again to begin.":user?"Loading your personal dashboard…":"Sign in or create an account to begin your quest.";
  $("gateSignIn").textContent=user?(user.emailVerified?"Account options":"Verify email"):"Sign in / Create account";
  $("todayDate").textContent=formatDay(today,{weekday:"long",month:"long",day:"numeric"});
- if(!visible){$("greeting").textContent="Small steps. Stronger together.";$("reminderBanner").hidden=true;
- for(const key of ["workoutList","workoutFoot","rankList","weekDots","myAvatarBtn","partnerAvatar","healthNumber","partnerNumber","myName","partnerName","healthCaption","partnerCaption","levelNumber","xpLabel","weeklyPoints","challengeName","streak","milestone","milestoneSub","bonusStatus","bonusLabel"])$(key).textContent="";
- for(const key of ["healthFill","partnerFill","xpFill","weekFill"])$(key).style.width="0%";
+ if(!visible){clearReward();$("greeting").textContent="Small steps. Stronger together.";$("reminderBanner").hidden=true;
+ for(const key of ["workoutList","workoutFoot","rankList","weekDots","myAvatarBtn","partnerAvatar","healthNumber","partnerNumber","myName","partnerName","healthCaption","partnerCaption","levelNumber","xpLabel","weeklyPoints","challengeName","streak","milestone","milestoneSub","bonusStatus","bonusLabel","xpNext","bonusHint"])$(key).textContent="";
+ for(const key of ["healthFill","partnerFill","xpFill","weekFill","milestoneFill"])$(key).style.width="0%";
  $("healthTrack").setAttribute("aria-valuenow","0");return}
  const d=current(),r=result(d),allxp=xp(days),level=levelFor(allxp),s=streak(days,today),dayList=weekDays(today);const myWeek=dayList.reduce((a,k)=>a+result(days[k]).total,0);
  $("todayDate").textContent=formatDay(today,{weekday:"long",month:"long",day:"numeric"});
  $("greeting").textContent=(profile.name==="You"?"Small steps. Stronger together.":"Good to see you, "+profile.name+".");
  $("myName").textContent=profile.name;$("myAvatarBtn").innerHTML=avatarMarkup(profile.avatar,profile.name);$("healthNumber").innerHTML=fmt(r.base)+"<span>%</span>";
  $("bonusLabel").textContent="+"+r.bonus+" bonus";$("bonusLabel").hidden=!r.bonus;$("healthFill").style.width=r.base+"%";$("healthTrack").setAttribute("aria-valuenow",r.base);
- $("healthCaption").textContent=r.complete?(r.bonus?"Daily quest + bonus complete!":"Daily quest complete."):(r.done+" of "+d.plan.length+" goals complete");
- $("levelNumber").textContent=level;$("xpLabel").textContent=fmt(allxp)+" XP";$("xpFill").style.width=(allxp%100)+"%";
- $("workoutList").innerHTML=d.plan.map(g=>{const amount=d.progress[g.id]||0,done=amount>=g.target;return '<div class="workout-row '+(done?'done':'')+'"><button class="check" data-goal="'+esc(g.id)+'" data-action="check" aria-label="'+esc((done?"Uncheck ":"Complete ")+g.name)+'" aria-pressed="'+done+'">'+(done?"✓":"")+'</button><div class="workout-info"><strong title="'+esc(g.name)+'">'+esc(g.name)+'</strong><small>'+workoutSummary(g,amount)+'</small></div>'+(g.unit==="check"?"":'<div class="stepper"><button data-goal="'+esc(g.id)+'" data-action="minus" aria-label="Remove '+esc(g.step)+' from '+esc(g.name)+'" '+(!amount?'disabled':'')+'>−</button><button type="button" class="interval-btn" data-goal="'+esc(g.id)+'" data-action="interval" aria-label="Change '+esc(g.name)+' interval, currently '+esc(g.step)+' '+esc(unitText(g.unit,g.step))+'" title="Change amount per tap">'+esc(g.step)+'<span aria-hidden="true" class="interval-caret">▾</span></button><button data-goal="'+esc(g.id)+'" data-action="plus" aria-label="Add '+esc(g.step)+' to '+esc(g.name)+'">+</button></div>')+'</div>'}).join("");
+ $("healthCaption").textContent=r.complete?(r.bonus?"Daily quest + bonus complete!":"Daily quest complete!"):(r.done+" of "+d.plan.length+" quests complete");
+ $("memberHero").classList.toggle("quest-complete",r.complete);
+ $("levelNumber").textContent=level;$("xpLabel").textContent=fmt(allxp)+" XP";$("xpFill").style.width=(allxp%100)+"%";$("xpNext").textContent=fmt(100-allxp%100)+" XP to level "+(level+1);
+ $("workoutList").innerHTML=d.plan.map(g=>{const amount=d.progress[g.id]||0,done=amount>=g.target;return '<div class="workout-row '+(done?'done':'')+'"><button class="check" data-goal="'+esc(g.id)+'" data-action="check" aria-label="'+esc((done?"Uncheck ":"Complete ")+g.name)+'" aria-pressed="'+done+'">'+(done?"✓":"")+'</button><div class="workout-info"><strong title="'+esc(g.name)+'">'+esc(g.name)+'</strong><small>'+workoutSummary(g,amount)+workoutMeter(g,amount)+'</small></div>'+(g.unit==="check"?"":'<div class="stepper"><button data-goal="'+esc(g.id)+'" data-action="minus" aria-label="Remove '+esc(g.step)+' from '+esc(g.name)+'" '+(!amount?'disabled':'')+'>−</button><button type="button" class="interval-btn" data-goal="'+esc(g.id)+'" data-action="interval" aria-label="Change '+esc(g.name)+' interval, currently '+esc(g.step)+' '+esc(unitText(g.unit,g.step))+'" title="Change amount per tap">'+esc(g.step)+'<span aria-hidden="true" class="interval-caret">▾</span></button><button data-goal="'+esc(g.id)+'" data-action="plus" aria-label="Add '+esc(g.step)+' to '+esc(g.name)+'">+</button></div>')+'</div>'}).join("");
  $("workoutFoot").innerHTML='<span class="subtle">'+(d.rest?"Recovery day":profile.level+" plan")+'</span><button class="text-btn" id="restToggle" '+(d.started?"disabled":"")+'>'+ (d.rest?"Use regular plan":"Plan a rest day")+'</button>';
  $("restToggle").onclick=()=>{if(!d.started)saveDay({...makeDay(profile,!d.rest),foods:d.foods},{publish:true})};
  $("weeklyPoints").textContent=fmt(myWeek)+" / 700";$("weekFill").style.width=Math.min(100,myWeek/7)+"%";
@@ -68,11 +100,25 @@ function render(){const visible=signedIn();
  if(room){$("rankList").innerHTML=rows.length?rows.map((row,i)=>'<div class="rank '+(i===0?'lead':'')+'"><span>'+(i===0?"♛":i+1)+'</span><div class="rank-avatar">'+avatarMarkup(row.uid===user?.uid?profile.avatar:roomAvatars[row.uid],row.name)+'</div><span class="rank-name">'+esc(row.name)+(row.uid===user?.uid?" (you)":"")+'</span><strong>'+fmt(row.total)+' pts</strong></div>').join(""):'<p class="subtle">No scores yet. Your first update will appear here.</p>';$("competitionAction").textContent="Competition & results"}else{$("rankList").innerHTML='<div class="rank"><span>•</span><div class="rank-avatar">'+avatarMarkup(profile.avatar,profile.name)+'</div><span class="rank-name">'+esc(profile.name)+'</span><strong>'+fmt(myWeek)+' pts</strong></div><p class="subtle">Start a private room to compete together.</p>';$("competitionAction").textContent="Invite a competitor"}
  $("streak").textContent=s+" "+(s===1?"day":"days");
  const completed=Object.values(days).filter(x=>result(x).complete).length;const next=[1,3,7,14,30,60,100,200,365].find(n=>n>completed);
- $("milestone").textContent=next===1?"First quest":next?next+" completed days":"365-day champion";$("milestoneSub").textContent=next?(completed+" / "+next+" days complete"):"Milestone achieved";
- $("bonusStatus").textContent=r.bonus?"+20 earned":"+20 available";
+ $("milestone").textContent=next===1?"First quest":next?next+" completed days":"365-day champion";$("milestoneSub").textContent=next?(completed+" / "+next+" days complete"):"Milestone achieved";$("milestoneFill").style.width=(next?Math.round(100*completed/next):100)+"%";
+ $("bonusStatus").textContent=r.bonus?"+20 XP claimed":r.complete?"+20 XP ready":"+20 XP";$("bonusHint").textContent=r.bonus?"Bonus completed":r.complete?"Tap to claim your reward":"After daily completion";$("bonusBtn").classList.toggle("reward-ready",r.complete&&!r.bonus);$("bonusBtn").classList.toggle("reward-earned",!!r.bonus);
  checkReminder();
 }
-$("workoutList").addEventListener("click",async e=>{const b=e.target.closest("button[data-goal]");if(!b||!writable())return;const d=clone(current()),g=d.plan.find(x=>x.id===b.dataset.goal);if(!g)return;if(b.dataset.action==="interval"){intervalEditor(g);return}let n=d.progress[g.id]||0;const before=result(d);if(b.dataset.action==="check")n=n>=g.target?0:g.target;else if(b.dataset.action==="minus")n=Math.max(0,n-g.step);else n=Math.min(100000,n+g.step);d.progress[g.id]=n;d.started=true;if(!result(d).complete)d.bonus=false;if(await saveDay(d)){const after=result(d);if(!before.complete&&after.complete)toast("Daily quest complete! +"+(after.total-before.total)+" points.");else if(after.total<before.total)toast("Progress adjusted: −"+(before.total-after.total)+" points.")}});
+$("workoutList").addEventListener("click",async e=>{
+ const b=e.target.closest("button[data-goal]");if(!b||!writable())return;
+ const d=clone(current()),g=d.plan.find(x=>x.id===b.dataset.goal);if(!g)return;
+ if(b.dataset.action==="interval"){intervalEditor(g);return}
+ let n=d.progress[g.id]||0;const previousAmount=n,before=result(d),xpBefore=xp(days);
+ if(b.dataset.action==="check")n=n>=g.target?0:g.target;
+ else if(b.dataset.action==="minus")n=Math.max(0,n-g.step);
+ else if(b.dataset.action==="plus")n=Math.min(100000,n+g.step);
+ else return;
+ if(n===previousAmount)return;
+ d.progress[g.id]=n;d.started=true;
+ const after=result(d);if(!after.complete)d.bonus=false;
+ const final=result(d);
+ if(await saveDay(d))rewardFeedback(before,final,xpBefore,previousAmount<g.target&&n>=g.target);
+});
 // A single transaction saves the account plan and today's checklist together.
 async function saveGoalPlans(plan,restPlan){
  if(!signedIn())throw new Error("Sign in with a verified account to save your goals.");
@@ -263,7 +309,7 @@ function avatarEditor(){if(!writable())return;let prefs=validPrefs(profile.avata
 }
 $("progressNav").onclick=()=>{$("streakBtn").click()};$("myAvatarBtn").onclick=avatarEditor;$("avatarEditText").onclick=avatarEditor;
 $("settingsBtn").onclick=settings;
-$("bonusBtn").onclick=()=>{if(!writable())return;const d=current(),r=result(d);show("Daily bonus",'<p class="form-title">+20 points • '+esc(d.bonusLabel||profile.bonus)+'</p><p class="form-note">After completing your regular or recovery-day plan, you may record one additional comfortable planned activity. Never push through pain or exercise just to earn a bonus. Extra volume does not earn more points.</p><button id="claimBonus" class="button '+(d.bonus?'outline':'primary')+'" '+(!r.complete?'disabled':'')+'>'+(d.bonus?'Undo bonus':r.complete?'Mark bonus complete':'Complete daily plan first')+'</button>',"bonus");$("claimBonus").onclick=async()=>{const nd=clone(current());if(!result(nd).complete)return;nd.bonus=!nd.bonus;if(await saveDay(nd)){close();toast(nd.bonus?"+20 bonus points!":"Bonus removed.")}}}
+$("bonusBtn").onclick=()=>{if(!writable())return;const d=current(),r=result(d);show("Daily bonus",'<p class="form-title">+20 points • '+esc(d.bonusLabel||profile.bonus)+'</p><p class="form-note">After completing your regular or recovery-day plan, you may record one additional comfortable planned activity. Never push through pain or exercise just to earn a bonus. Extra volume does not earn more points.</p><button id="claimBonus" class="button '+(d.bonus?'outline':'primary')+'" '+(!r.complete?'disabled':'')+'>'+(d.bonus?'Undo bonus':r.complete?'Mark bonus complete':'Complete daily plan first')+'</button>',"bonus");$("claimBonus").onclick=async()=>{const nd=clone(current()),before=result(nd),xpBefore=xp(days);if(!before.complete)return;nd.bonus=!nd.bonus;if(await saveDay(nd)){close();rewardFeedback(before,result(nd),xpBefore,false,nd.bonus)}}}
 $("streakBtn").onclick=()=>{if(!writable())return;const ds=Object.keys(days).sort().reverse().slice(0,14);show("Your consistency",'<p class="form-title">'+streak(days,today)+'-day current streak</p><p class="form-note">A day counts when your personalized plan is complete, including a planned recovery day. Missing a day ends the streak; your earned XP remains.</p>'+ (ds.length?'<table class="detail-table">'+ds.map(k=>'<tr><td>'+formatDay(k,{month:"short",day:"numeric",weekday:"short"})+'</td><td>'+result(days[k]).total+' points'+(result(days[k]).complete?' ✓':'')+'</td></tr>').join("")+'</table>':'<p class="subtle">Your daily history will appear here.</p>'),"streak")}
 $("milestoneBtn").onclick=()=>{if(!writable())return;const n=Object.values(days).filter(d=>result(d).complete).length;show("Milestones",'<p class="form-title">'+n+' completed '+(n===1?'day':'days')+' • Level '+levelFor(xp(days))+'</p><div class="badge-row">'+[1,3,7,14,30,60,100,200,365].map(k=>'<span class="chip">'+(n>=k?'✓ ':'○ ')+k+' '+(k===1?'day':'days')+'</span>').join("")+'</div><p class="form-note">Earn 100 XP for a complete daily plan. An optional bonus adds 20 XP. Every 100 XP raises your level by one.</p>',"milestone")}
 $("howBtn").onclick=()=>show("How points work",'<ul class="list-simple"><li>Each person chooses their own achievable goals. Every goal is weighted equally; completing all earns 100 daily points.</li><li>Partial progress earns proportional points. Unchecking removes those points. Missed goals earn zero; no debt or punishments.</li><li>One optional planned activity adds up to 20 points after all daily goals are complete. Extra reps do not score.</li><li>Goal edits update today and future days; previous days are unchanged. Minimums are optional checkpoints; the daily target determines points. Planned recovery days compete on equal terms.</li><li>Weekly winner: highest total from Monday through Sunday, Eastern Time. Ties are shared wins. Maximum 840 points/week.</li><li>Scores are self-reported. The bar shows habit progress, not physical health.</li></ul>',"how");

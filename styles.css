@@ -534,3 +534,74 @@ input[type=checkbox]{accent-color:#4430e9}
  .check{min-width:25px;width:25px;height:25px}
  .achievement strong{font-size:12px}
 }
+
+/* V9 — responsive touch interactions and compact game feedback.
+   "manipulation" keeps pinch zoom and scrolling, but prevents double-tap zoom. */
+html,body{touch-action:manipulation}
+button,a,[role="button"],.stepper,.check,.interval-btn,.achievement{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,.stepper,.check,.achievement{-webkit-user-select:none;user-select:none}
+button:active:not(:disabled){filter:brightness(.94)}
+.stepper button:active:not(:disabled),.check:active:not(:disabled){transform:scale(.94);transition:transform .07s}
+.hero .level-shield{position:relative;background:linear-gradient(115deg,#513df6,#3523d9);box-shadow:0 3px 12px #4b36e73a;border:1px solid #8b7cff55}
+.level-shield .level-icon{color:#ffdfa0;font-size:15px;line-height:1;margin-right:2px}
+.xp-next{margin:5px 0 0 4px;color:#cfd3eb;font-size:10px;font-weight:600;line-height:1.3}
+.level-shield .xp-track{height:5px;width:47px;background:#ffffff3b}
+.level-shield .xp-track i{background:linear-gradient(90deg,#ffd37f,#ffe9ab)}
+.hero-main .health-track{height:13px;background:#ffffff25;border:1px solid #ffffff26}
+.hero-main .health-track i{background:linear-gradient(90deg,#10cba4,#49ecd0);box-shadow:0 0 10px #13e3b343}
+.hero.quest-complete .health-track{box-shadow:0 0 0 2px #33dfb733}
+.hero.quest-complete .health-caption{color:#9bf8d9;font-weight:800}
+.goal-mini-track{display:block;width:min(100%,132px);height:4px;background:#e8eaf2;border-radius:99px;overflow:hidden;margin-top:5px}
+.goal-mini-track i{display:block;width:0;height:100%;background:linear-gradient(90deg,#7261f2,#9d8df6);border-radius:99px;transition:width .18s ease}
+.workout-row.done .goal-mini-track i{background:#0dbf86}
+.workout-row.done .workout-info strong{color:#087a59}
+.workout-row.done .check{box-shadow:0 1px 5px #0bc7852c}
+.rank.lead>span:first-child{color:#bb8b23;font-size:17px}
+.milestone-track{height:4px;width:min(100%,120px);border-radius:99px;background:#e7e8f1;overflow:hidden;margin-top:6px}
+.milestone-track i{display:block;height:100%;border-radius:99px;background:#12c79b;transition:width .22s}
+.achievement.reward-ready{border-color:#ead18c;background:linear-gradient(115deg,#fff9e9,#fff)}
+.achievement.reward-ready .achievement-icon{background:#ffecab;color:#aa7011}
+.achievement.reward-ready strong{color:#996614}
+.achievement.reward-earned .achievement-icon{background:#d8f9eb;color:#07976c}
+.achievement.reward-earned strong{color:#0b8a66}
+.game-feedback{position:fixed;z-index:98;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:11px;max-width:calc(100vw - 26px);width:max-content;min-width:164px;padding:11px 17px;border-radius:13px;background:#181d43;color:#fff;border:1px solid #8580e5;box-shadow:0 8px 24px #12183d40;pointer-events:none;animation:reward-in .2s ease-out}
+.game-feedback strong,.game-feedback small{display:block}
+.game-feedback strong{font-size:14px;font-weight:850;letter-spacing:.1px;line-height:1.25}
+.game-feedback small{font-size:13px;font-weight:750;color:#b0f6df;margin-top:3px;line-height:1.3}
+.feedback-spark{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;border-radius:10px;background:#5141e4;color:#fff6c7;font-size:22px;line-height:1}
+.game-feedback.complete{border-color:#58dfb0}
+.game-feedback.complete .feedback-spark{background:#0b9b76;color:white}
+.game-feedback.major{border-color:#f0cd7d;background:linear-gradient(118deg,#241856,#39257b);box-shadow:0 8px 28px #4731ab48}
+.game-feedback.major .feedback-spark{background:#f5d785;color:#40306e}
+.game-feedback.major strong{color:#ffedb7}
+.game-feedback.adjust{background:#36394f;border-color:#a4a7b8}
+.game-feedback.adjust .feedback-spark{background:#66697f;color:#fff}
+.game-feedback.adjust small{color:#f0d5d5}
+.reward-particles{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.reward-particles i{display:none;position:absolute;bottom:50%;left:50%;width:7px;height:7px;border-radius:2px;background:#ffe5a0;opacity:0}
+.game-feedback.major .reward-particles i{display:block;animation:reward-spark .58s ease-out both}
+.reward-particles i:nth-child(1){--dx:-90px;--dy:-47px;background:#f5d37d}
+.reward-particles i:nth-child(2){--dx:-55px;--dy:-57px;background:#5be5c0}
+.reward-particles i:nth-child(3){--dx:70px;--dy:-54px;background:#a593fa}
+.reward-particles i:nth-child(4){--dx:93px;--dy:-34px;background:#fbcd6e}
+.reward-particles i:nth-child(5){--dx:-22px;--dy:-66px;background:#92f2d5}
+.reward-particles i:nth-child(6){--dx:28px;--dy:-65px;background:#f0d389}
+@keyframes reward-in{from{opacity:0;transform:translate(-50%,10px) scale(.97)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes reward-spark{0%{opacity:0;transform:translate(0,0) rotate(0deg) scale(.5)}24%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(130deg) scale(.65)}}
+@media(max-width:720px){
+ .level-shield .xp-track{width:36px}
+ .xp-next{font-size:9px}
+ .goal-mini-track{height:3px;margin-top:4px}
+ .game-feedback{bottom:calc(12px + env(safe-area-inset-bottom,0px));padding:9px 13px}
+ .game-feedback strong{font-size:13px}
+ .game-feedback small{font-size:12px}
+ /* iOS may zoom when focusing inputs smaller than 16px. */
+ input:not([type="checkbox"]),select,textarea,.compact-goal input,.compact-goal select{font-size:16px}
+ .stepper button,.stepper .interval-btn{min-height:44px}
+}
+@media(max-width:360px){.stepper button,.stepper .interval-btn{min-height:40px}}
+@media(prefers-reduced-motion:reduce){
+ .game-feedback,.game-feedback.major .reward-particles i{animation:none!important}
+ .game-feedback .reward-particles{display:none}
+ .stepper button:active:not(:disabled),.check:active:not(:disabled){transform:none}
+}
