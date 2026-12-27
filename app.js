@@ -1,5 +1,5 @@
 import {firebaseConfig} from "./firebase-config.js";
-import {TZ,clone,id,dateKey,shiftDay,weekStart,weekDays,formatDay,defaultProfile,defaultPlan,makeDay,result,hasActivity,streak,xp,levelFor,normalizeGoal,normalizeStep,goalMinimum,replanDay,summarizeRows} from "./model.js?v=5";
+import {TZ,clone,id,dateKey,shiftDay,weekStart,weekDays,formatDay,defaultProfile,defaultPlan,makeDay,result,hasActivity,streak,xp,levelFor,normalizeGoal,normalizeStep,goalMinimum,replanDay,summarizeRows} from "./model.js?v=6";
 import {avatarChoices,defaultAvatarPrefs,validPrefs,validAvatar,drawAvatar,photoAvatar} from "./avatar.js?v=2";
 
 const $=id=>document.getElementById(id);
@@ -25,6 +25,18 @@ async function saveProfile(next){if(!writable())return false;const previous=prof
 async function saveDay(next,{publish=true}={}){if(!writable())return false;const date=today,previous=days[date],epoch=accountEpoch,uid=user.uid;days[date]=clone(next);render();try{await F.setDoc(F.doc(db,"users",uid,"days",date),next);if(epoch!==accountEpoch)return false;if(publish)await publishScore(date,next);return epoch===accountEpoch}catch(e){if(epoch===accountEpoch){if(previous)days[date]=previous;else delete days[date];render();error(e)}return false}}
 function avatarMarkup(image,name="?"){const src=validAvatar(image);return src?'<img alt="" src="'+esc(src)+'">':'<span>'+esc(String(name||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()||"").join("")||"?")+'</span>'}
 function updateClock(){const now=dateKey();if(now!==today){today=now;const w=weekStart(today);if(w!==week){week=w;subscribeRoom(true)}render()}checkReminder()}
+// Display clear unit names; stored codes remain compatible with older accounts.
+const unitNames={reps:"Repetitions",sets:"Sets",min:"Minutes",sec:"Seconds",check:"Check off"};
+function unitText(unit,amount){const singular={reps:"rep",sets:"set",min:"minute",sec:"second",check:"activity"},plural={reps:"reps",sets:"sets",min:"minutes",sec:"seconds",check:"activities"};return (Number(amount)===1?singular:plural)[unit]||unit}
+const defaultInterval=unit=>unit==="min"||unit==="sec"?5:1;
+function workoutSummary(g,amount){
+ if(g.unit==="check")return amount>=g.target?"Complete":"To do";
+ const minimum=goalMinimum(g);
+ const main=esc(amount)+" / "+esc(g.target)+" "+esc(unitText(g.unit,g.target));
+ const checkpoint=minimum<g.target?' <span class="minimum-note '+(amount>=minimum?'met':'')+'"> · Minimum: '+esc(minimum)+(amount>=minimum?' ✓':'')+'</span>':'';
+ const reps=g.unit==="sets"&&Number.isInteger(g.repsPerSet)&&g.repsPerSet>0?'<span class="set-note">'+esc(g.repsPerSet)+' reps per set · '+esc(fmt(amount*g.repsPerSet))+' / '+esc(fmt(g.target*g.repsPerSet))+' reps</span>':'';
+ return main+checkpoint+reps;
+}
 function render(){const visible=signedIn();
  $("publicLanding").hidden=visible;$("memberHero").hidden=!visible;$("memberFooter").hidden=!visible;$("signInGate").hidden=visible;$("heroMain").hidden=!visible;$("dashboard").hidden=!visible;$("achievements").hidden=!visible;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;
  $("syncBadge").textContent=visible?"Cloud account":!configured?"Setup needed":!authResolved?"Connecting…":user&&!user.emailVerified?"Verify email":user?"Loading account":"Sign-in required";
@@ -44,7 +56,7 @@ function render(){const visible=signedIn();
  $("bonusLabel").textContent="+"+r.bonus+" bonus";$("bonusLabel").hidden=!r.bonus;$("healthFill").style.width=r.base+"%";$("healthTrack").setAttribute("aria-valuenow",r.base);
  $("healthCaption").textContent=r.complete?(r.bonus?"Daily quest + bonus complete!":"Daily quest complete."):(r.done+" of "+d.plan.length+" goals complete");
  $("levelNumber").textContent=level;$("xpLabel").textContent=fmt(allxp)+" XP";$("xpFill").style.width=(allxp%100)+"%";
- $("workoutList").innerHTML=d.plan.map(g=>{const amount=d.progress[g.id]||0,done=amount>=g.target;return '<div class="workout-row '+(done?'done':'')+'"><button class="check" data-goal="'+esc(g.id)+'" data-action="check" aria-label="'+esc((done?"Uncheck ":"Complete ")+g.name)+'" aria-pressed="'+done+'">'+(done?"✓":"")+'</button><div class="workout-info"><strong title="'+esc(g.name)+'">'+esc(g.name)+'</strong><small>'+ (g.unit==="check"?(done?"Complete":"To do"):esc(amount)+" / "+esc(g.target)+" "+esc(g.unit)+(goalMinimum(g)<g.target?' <span class="minimum-note '+(amount>=goalMinimum(g)?'met':'')+'"> · min '+esc(goalMinimum(g))+(amount>=goalMinimum(g)?' ✓':'')+'</span>':''))+'</small></div>'+(g.unit==="check"?"":'<div class="stepper"><button data-goal="'+esc(g.id)+'" data-action="minus" aria-label="Remove '+esc(g.step)+' from '+esc(g.name)+'" '+(!amount?'disabled':'')+'>−</button><button type="button" class="interval-btn" data-goal="'+esc(g.id)+'" data-action="interval" aria-label="Change '+esc(g.name)+' interval, currently '+esc(g.step)+' '+esc(g.unit)+'" title="Change + / − interval">'+esc(g.step)+'<span aria-hidden="true" class="interval-caret">▾</span></button><button data-goal="'+esc(g.id)+'" data-action="plus" aria-label="Add '+esc(g.step)+' to '+esc(g.name)+'">+</button></div>')+'</div>'}).join("");
+ $("workoutList").innerHTML=d.plan.map(g=>{const amount=d.progress[g.id]||0,done=amount>=g.target;return '<div class="workout-row '+(done?'done':'')+'"><button class="check" data-goal="'+esc(g.id)+'" data-action="check" aria-label="'+esc((done?"Uncheck ":"Complete ")+g.name)+'" aria-pressed="'+done+'">'+(done?"✓":"")+'</button><div class="workout-info"><strong title="'+esc(g.name)+'">'+esc(g.name)+'</strong><small>'+workoutSummary(g,amount)+'</small></div>'+(g.unit==="check"?"":'<div class="stepper"><button data-goal="'+esc(g.id)+'" data-action="minus" aria-label="Remove '+esc(g.step)+' from '+esc(g.name)+'" '+(!amount?'disabled':'')+'>−</button><button type="button" class="interval-btn" data-goal="'+esc(g.id)+'" data-action="interval" aria-label="Change '+esc(g.name)+' interval, currently '+esc(g.step)+' '+esc(unitText(g.unit,g.step))+'" title="Change amount per tap">'+esc(g.step)+'<span aria-hidden="true" class="interval-caret">▾</span></button><button data-goal="'+esc(g.id)+'" data-action="plus" aria-label="Add '+esc(g.step)+' to '+esc(g.name)+'">+</button></div>')+'</div>'}).join("");
  $("workoutFoot").innerHTML='<span class="subtle">'+(d.rest?"Recovery day":profile.level+" plan")+'</span><button class="text-btn" id="restToggle" '+(d.started?"disabled":"")+'>'+ (d.rest?"Use regular plan":"Plan a rest day")+'</button>';
  $("restToggle").onclick=()=>{if(!d.started)saveDay({...makeDay(profile,!d.rest),foods:d.foods},{publish:true})};
  $("weeklyPoints").textContent=fmt(myWeek)+" / 700";$("weekFill").style.width=Math.min(100,myWeek/7)+"%";
@@ -69,11 +81,19 @@ async function saveGoalPlans(plan,restPlan){
  const saved=await F.runTransaction(db,async tx=>{
   const pSnap=await tx.get(profileRef),dSnap=await tx.get(dayRef);
   if(!pSnap.exists())throw new Error("Your account could not be loaded. Sign in again.");
-  const next={...defaultProfile(),...pSnap.data(),plan,restPlan};
+  const latest={...defaultProfile(),...pSnap.data()};
+  // Logging amounts live on the checklist. Keep a concurrent interval edit
+  // when saving goals, unless the exercise's measurement unit has changed.
+  const keepSteps=(goals,previous)=>goals.map(g=>{
+   const old=previous.find(p=>p.id===g.id&&p.unit===g.unit);
+   return old&&Number.isInteger(old.step)&&old.step>=1&&old.step<=10000?{...g,step:old.step}:g;
+  });
+  const nextPlan=keepSteps(plan,latest.plan),nextRest=keepSteps(restPlan,latest.restPlan);
+  const next={...latest,plan:nextPlan,restPlan:nextRest};
   const day=replanDay(next,dSnap.exists()?dSnap.data():null);
-  tx.update(profileRef,{plan,restPlan});
+  tx.update(profileRef,{plan:nextPlan,restPlan:nextRest});
   tx.set(dayRef,day);
-  return {plan,restPlan,day};
+  return {plan:nextPlan,restPlan:nextRest,day};
  });
  if(epoch!==accountEpoch||user?.uid!==uid)return false;
  profile={...profile,plan:saved.plan,restPlan:saved.restPlan};
@@ -110,8 +130,8 @@ let savingInterval=false;
 function intervalEditor(goal){
  if(!writable()||goal.unit==="check")return;
  if(savingInterval)return toast("Your interval is saving. Please wait.");
- const unit=goal.unit,options=[1,2,5,10,15,20,25,30,50,100];
- show("Set + / − interval",'<form id="intervalForm" class="stack" novalidate><p class="form-title">'+esc(goal.name)+'</p><p class="form-note">Choose how many '+esc(unit)+' each tap of + or − adds or subtracts.</p><div class="interval-options" role="group" aria-label="Quick interval choices">'+options.map(n=>'<button type="button" class="interval-option '+(Number(goal.step)===n?'selected':'')+'" data-interval="'+n+'" aria-pressed="'+(Number(goal.step)===n)+'">'+n+'</button>').join("")+'</div><label>Custom interval ('+esc(unit)+')<input id="intervalAmount" type="number" min="1" max="10000" step="1" inputmode="numeric" value="'+esc(goal.step)+'"></label><p class="inline-message" id="intervalMessage" role="status" aria-live="polite" hidden></p><button id="saveInterval" class="button primary" type="submit">Save interval</button></form>',"interval");
+ const unit=unitText(goal.unit,2),options=[1,2,5,10,15,20,25,30,50,100];
+ show("Amount per tap",'<form id="intervalForm" class="stack" novalidate><p class="form-title">'+esc(goal.name)+'</p><p class="form-note">Choose how many '+esc(unit)+' to add or subtract each time you tap + or −.</p><div class="interval-options" role="group" aria-label="Quick interval choices">'+options.map(n=>'<button type="button" class="interval-option '+(Number(goal.step)===n?'selected':'')+'" data-interval="'+n+'" aria-pressed="'+(Number(goal.step)===n)+'">'+n+'</button>').join("")+'</div><label>Custom amount ('+esc(unit)+')<input id="intervalAmount" type="number" min="1" max="10000" step="1" inputmode="numeric" value="'+esc(goal.step)+'"></label><p class="inline-message" id="intervalMessage" role="status" aria-live="polite" hidden></p><button id="saveInterval" class="button primary" type="submit">Save amount</button></form>',"interval");
  const form=$("intervalForm"),input=$("intervalAmount"),button=$("saveInterval"),message=$("intervalMessage"),choices=form.querySelectorAll("[data-interval]");
  const update=()=>{choices.forEach(el=>{const selected=Number(input.value)===Number(el.dataset.interval);el.classList.toggle("selected",selected);el.setAttribute("aria-pressed",String(selected))});message.hidden=true};
  choices.forEach(el=>el.onclick=()=>{input.value=el.dataset.interval;update()});
@@ -132,7 +152,7 @@ function intervalEditor(goal){
    if(form.isConnected){message.textContent=err?.code?"Could not save your interval. Check your connection and try again.":err.message||"Could not save your interval.";message.hidden=false}
   }finally{
    savingInterval=false;
-   if(form.isConnected){form.querySelectorAll("button,input").forEach(el=>el.disabled=false);button.textContent="Save interval"}
+   if(form.isConnected){form.querySelectorAll("button,input").forEach(el=>el.disabled=false);button.textContent="Save amount"}
   }
  };
 }
@@ -140,53 +160,90 @@ let savingGoals=false;
 function goalEditor(){
  if(!writable())return;
  if(savingGoals)return toast("Your goals are saving. Please wait.");
- let draft=clone(profile.plan),rest=clone(profile.restPlan);
+ const prepare=goals=>clone(goals).map(g=>({...g,minimum:goalMinimum(g)===g.target?"":g.minimum,repsPerSet:g.repsPerSet??""}));
+ let draft=prepare(profile.plan),rest=prepare(profile.restPlan),activePlan=current().rest?"rest":"plan";
+ const listFor=type=>type==="plan"?draft:rest;
  const readDraft=()=>body.querySelectorAll("[data-field]").forEach(el=>{
-  const list=el.dataset.set==="plan"?draft:rest;
-  list[Number(el.dataset.index)][el.dataset.field]=el.value;
+  const goal=listFor(el.dataset.set)[Number(el.dataset.index)];
+  if(goal)goal[el.dataset.field]=el.value;
  });
- function draw(){
-  const rows=(goals,type)=>goals.map((g,i)=>{
-   const attrs=' data-set="'+type+'" data-index="'+i+'" data-field="';
-   const input=(field,label,extra="")=>'<label>'+label+'<input type="number" min="1" max="10000" step="1"'+attrs+field+'" value="'+esc(g[field]??"")+'" '+extra+'></label>';
-   return '<div class="editor-row"><div class="goal-editor-top"><label>Exercise name<input maxlength="70" required'+attrs+'name" value="'+esc(g.name)+'" placeholder="e.g. Push ups"></label><button type="button" class="icon-btn delete-goal" data-set="'+type+'" data-index="'+i+'" aria-label="Remove goal">×</button></div><div class="goal-editor-grid"><label>Unit<select'+attrs+'unit">'+["reps","sets","min","sec","check"].map(u=>'<option '+(g.unit===u?'selected':'')+'>'+u+'</option>').join("")+'</select></label>'+input("target","Daily target",'required')+input("minimum","Daily minimum (optional)",'placeholder="Same as target"')+input("step","Quick-add per tap",'required')+'</div><p class="form-note goal-check-note" '+(g.unit==="check"?"":"hidden")+'>Check-off goals count as one completed activity.</p></div>';
+ function draw(initialMessage=""){
+  const goals=listFor(activePlan);
+  const rows=goals.map((g,i)=>{
+   const attrs=' data-set="'+activePlan+'" data-index="'+i+'" data-field="';
+   const number=(field,label,placeholder="",extra="")=>'<label class="goal-number-field"><span data-goal-label="'+field+'">'+label+'</span><input type="number" min="1" max="10000" step="1" inputmode="numeric"'+attrs+field+'" value="'+esc(g[field]??"")+'" placeholder="'+esc(placeholder)+'" '+extra+'></label>';
+   return '<div class="editor-row compact-goal"><div class="goal-editor-top"><label>Exercise name<input maxlength="70" required'+attrs+'name" value="'+esc(g.name)+'" placeholder="e.g. Push-ups"></label><button type="button" class="icon-btn delete-goal" data-index="'+i+'" aria-label="Remove '+esc(g.name||"exercise")+'">×</button></div><div class="goal-fields"><label class="goal-unit-field">Track by<select'+attrs+'unit">'+Object.entries(unitNames).map(([key,label])=>'<option value="'+key+'" '+(g.unit===key?'selected':'')+'>'+label+'</option>').join("")+'</select></label>'+number("repsPerSet","Reps per set","e.g. 5")+number("target","Daily target","",'required')+number("minimum","Minimum (optional)","Same as target")+'</div><p class="goal-set-total form-note" aria-live="polite" hidden></p></div>';
   }).join("");
-  show("Edit your goals",'<form id="goalForm" class="stack" novalidate><p class="form-note">Set a daily target, an optional minimum and the amount each + tap adds. Save updates today and future days. Counts for unchanged exercises are kept; past days stay unchanged.</p><div class="stack"><span class="form-title">Regular plan</span><div class="stack">'+rows(draft,"plan")+'</div><button type="button" class="button outline" id="newGoal">+ Add goal</button><span class="form-title">Recovery-day plan</span><div class="stack">'+rows(rest,"rest")+'</div><button type="button" class="button outline" id="newRest">+ Add recovery goal</button></div><div class="goal-save-bar"><p class="inline-message" id="goalSaveMessage" role="status" aria-live="polite" hidden></p><button id="saveGoals" type="submit" class="button primary">Save goals</button></div></form>',"goals");
-  const setUnitFields=(el)=>{
-   const row=el.closest(".editor-row"),check=el.value==="check";
-   for(const field of ["target","minimum","step"]){
-    const input=row.querySelector('[data-field="'+field+'"]');
-    input.disabled=check;input.closest("label").hidden=check;
-   }
-   row.querySelector(".goal-check-note").hidden=!check;
-  };
-  body.querySelectorAll('select[data-field="unit"]').forEach(el=>{setUnitFields(el);el.onchange=()=>{readDraft();setUnitFields(el)}});
-  body.querySelectorAll(".delete-goal").forEach(el=>el.onclick=()=>{readDraft();(el.dataset.set==="plan"?draft:rest).splice(Number(el.dataset.index),1);draw()});
-  $("newGoal").onclick=()=>{readDraft();if(draft.length>=12)return toast("Up to 12 daily goals.");draft.push({id:id(),name:"",target:1,minimum:"",unit:"reps",step:1});draw()};
-  $("newRest").onclick=()=>{readDraft();if(rest.length>=6)return toast("Up to six recovery goals.");rest.push({id:id(),name:"",target:1,minimum:"",unit:"check",step:1});draw()};
+  show("Edit workouts",'<form id="goalForm" class="stack compact-goal-form" novalidate><div class="goal-plan-switch" role="group" aria-label="Workout plan"><button type="button" data-plan="plan" aria-pressed="'+(activePlan==="plan")+'" class="'+(activePlan==="plan"?"selected":"")+'">Regular</button><button type="button" data-plan="rest" aria-pressed="'+(activePlan==="rest")+'" class="'+(activePlan==="rest"?"selected":"")+'">Recovery day</button></div><p class="form-note goal-intro">Set your daily goals here. Change + / − amounts directly on your checklist.</p><div class="goal-rows">'+(rows||'<p class="form-note">Add a workout to this plan.</p>')+'</div><button type="button" class="button outline add-workout" id="newGoal">+ Add '+(activePlan==="rest"?"recovery activity":"workout")+'</button><div class="goal-save-bar"><p class="inline-message" id="goalSaveMessage" role="status" aria-live="polite" '+(initialMessage?"":"hidden")+'>'+esc(initialMessage)+'</p><button id="saveGoals" type="submit" class="button primary">Save workouts</button><p class="goal-save-note">Applies today and going forward.</p></div></form>',"goals");
   const form=$("goalForm"),save=$("saveGoals"),message=$("goalSaveMessage");
   const showMessage=s=>{message.textContent=s;message.hidden=false};
+  const updateRow=(el)=>{
+   const row=el.closest(".compact-goal"),unit=el.value,check=unit==="check",sets=unit==="sets";
+   for(const field of ["target","minimum","repsPerSet"]){
+    const input=row.querySelector('[data-field="'+field+'"]'),visible=field==="repsPerSet"?sets:!check;
+    input.disabled=!visible;input.closest("label").hidden=!visible;
+   }
+   const measure=unitText(unit,2);
+   row.querySelector('[data-goal-label="target"]').textContent="Daily target ("+measure+")";
+   row.querySelector('[data-goal-label="minimum"]').textContent="Minimum (optional)";
+   row.classList.toggle("with-sets",sets);
+   const reps=Number(row.querySelector('[data-field="repsPerSet"]').value),target=Number(row.querySelector('[data-field="target"]').value),total=row.querySelector(".goal-set-total");
+   total.hidden=!(sets&&Number.isInteger(reps)&&reps>0&&Number.isInteger(target)&&target>0);
+   total.textContent=total.hidden?"":fmt(target)+" × "+fmt(reps)+" = "+fmt(target*reps)+" reps per day";
+  };
+  body.querySelectorAll('select[data-field="unit"]').forEach(el=>{
+   updateRow(el);
+   el.onchange=()=>{
+    const goal=listFor(el.dataset.set)[Number(el.dataset.index)],prior=goal.unit;
+    readDraft();
+    if(prior!==goal.unit)goal.step=defaultInterval(goal.unit);
+    updateRow(el);
+   };
+  });
+  body.querySelectorAll('[data-field="target"],[data-field="repsPerSet"]').forEach(input=>input.oninput=()=>updateRow(input.closest(".compact-goal").querySelector('select[data-field="unit"]')));
+  body.querySelectorAll("[data-plan]").forEach(el=>el.onclick=()=>{
+   if(activePlan===el.dataset.plan)return;
+   readDraft();activePlan=el.dataset.plan;draw();dialog.scrollTop=0;
+  });
+  body.querySelectorAll(".delete-goal").forEach(el=>el.onclick=()=>{readDraft();listFor(activePlan).splice(Number(el.dataset.index),1);draw()});
+  $("newGoal").onclick=()=>{
+   readDraft();
+   const list=listFor(activePlan),limit=activePlan==="rest"?6:12;
+   if(list.length>=limit)return toast("Up to "+limit+" workouts in this plan.");
+   list.push({id:id(),name:"",target:1,minimum:"",unit:activePlan==="rest"?"check":"reps",step:1,repsPerSet:""});
+   draw();
+   const added=body.querySelectorAll('[data-field="name"]');
+   if(added.length){added[added.length-1].focus();added[added.length-1].scrollIntoView({block:"center",behavior:"smooth"})}
+  };
   form.onsubmit=async e=>{
-   e.preventDefault();
-   if(savingGoals)return;
+   e.preventDefault();if(savingGoals)return;
+   let validating="plan";
    try{
     readDraft();
-    if(!draft.length||!rest.length)throw new Error("Keep at least one regular and one recovery goal.");
-    const clean=a=>a.map(g=>normalizeGoal(g.name,g.target,g.unit,g.step,g.id,g.minimum));
-    const plan=clean(draft),restPlan=clean(rest);
-    savingGoals=true;form.querySelectorAll("button,input,select").forEach(el=>el.disabled=true);
+    const clean=type=>{
+     validating=type;
+     const list=listFor(type);
+     if(!list.length)throw new Error("Keep at least one "+(type==="rest"?"recovery activity.":"regular workout."));
+     return list.map(g=>normalizeGoal(g.name,g.target,g.unit,g.step??defaultInterval(g.unit),g.id,g.minimum,g.repsPerSet));
+    };
+    const plan=clean("plan"),restPlan=clean("rest");
+    validating=null;savingGoals=true;
+    form.querySelectorAll("button,input,select").forEach(el=>el.disabled=true);
     save.textContent="Saving…";showMessage("Saving to your account…");
     if(await saveGoalPlans(plan,restPlan)){
      if(form.isConnected&&activeDialog==="goals")close();
-     toast("Goals saved for today and future days.");
+     toast("Workouts saved.");
     }
    }catch(err){
     console.warn(err);
-    // Keep the draft visible even if the network or Firebase write fails.
-    if(form.isConnected)showMessage(err?.code?"Could not save to Firebase. Check your connection and sign-in, then try again.":err.message||"Could not save goals. Please try again.");
+    const msg=err?.code?"Could not save to Firebase. Check your connection and try again.":err.message||"Could not save workouts.";
+    if(form.isConnected){
+     if(validating&&validating!==activePlan){activePlan=validating;draw(msg);return}
+     showMessage(msg);
+    }
    }finally{
     savingGoals=false;
-    if(form.isConnected){form.querySelectorAll("button,input,select").forEach(el=>el.disabled=false);body.querySelectorAll('select[data-field="unit"]').forEach(setUnitFields);save.textContent="Save goals"}
+    if(form.isConnected){form.querySelectorAll("button,input,select").forEach(el=>el.disabled=false);body.querySelectorAll('select[data-field="unit"]').forEach(updateRow);save.textContent="Save workouts"}
    }
   };
  }

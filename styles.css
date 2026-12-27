@@ -90,3 +90,30 @@
 .interval-option{border:1px solid var(--line);background:#18362b;border-radius:9px;min-height:43px;color:var(--ink);font-weight:700}
 .interval-option.selected{border-color:var(--gold);background:#3e4730;color:#ffe1a2;box-shadow:inset 0 0 0 1px var(--gold)}
 @media(max-width:340px){.stepper{gap:3px}.stepper .interval-btn{min-width:30px;padding:0 3px}.interval-options{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Compact workout editor: keep plans separate and log amounts on the checklist. */
+.compact-goal-form{gap:12px}
+.goal-plan-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:10px;background:#0e211b;border:1px solid #345247}
+.goal-plan-switch button{padding:10px 8px;border-radius:7px;background:transparent;border:1px solid transparent;color:var(--muted);font-weight:700;font-size:13px}
+.goal-plan-switch button.selected{background:#274438;border-color:#486354;color:#f6d994}
+.goal-intro{margin:0;line-height:1.45}
+.goal-rows{display:grid;gap:10px}
+.compact-goal{padding:12px;gap:10px;background:#112820;border-color:#345247}
+.compact-goal .goal-editor-top{gap:8px}
+.compact-goal label{display:block;min-width:0;font-size:12px}
+.compact-goal input,.compact-goal select{font-size:14px;min-height:40px;width:100%;margin-top:4px;padding:8px 9px}
+.compact-goal .delete-goal{height:40px;min-height:40px;min-width:36px}
+.goal-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.goal-unit-field{grid-column:1 / -1}
+.goal-number-field span{color:#c6d7c9;font-size:12px;font-weight:650}
+.goal-set-total{margin:0;padding:8px 10px;background:#1b3629;border-radius:6px;color:#e5d8a7;font-variant-numeric:tabular-nums}
+.goal-save-note{font-size:11px;color:var(--muted);text-align:center;margin:0}
+.compact-goal-form .goal-save-bar{background:#102821;box-shadow:0 -8px 14px #102821e6}
+.set-note{display:block;color:var(--muted);margin-top:3px;font-size:11px;line-height:1.35}
+.minimum-note{white-space:normal}
+@media(min-width:500px){.goal-fields{grid-template-columns:repeat(3,minmax(0,1fr))}.goal-unit-field{grid-column:auto}.goal-number-field span{font-size:11px}.compact-goal input,.compact-goal select{font-size:14px}}
+@media(max-width:350px){.compact-goal{padding:10px}.goal-fields{gap:8px}.goal-number-field span{font-size:11px}.compact-goal input,.compact-goal select{padding:7px}.goal-plan-switch button{font-size:12px}}
+
+.goal-fields{align-items:end}
+.compact-goal.with-sets .goal-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.compact-goal.with-sets .goal-unit-field{grid-column:auto}

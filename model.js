@@ -30,7 +30,7 @@ export function normalizeStep(value){
  if(!Number.isInteger(n)||n<1||n>10000)throw new Error("Interval must be a whole number from 1 to 10,000.");
  return n;
 }
-export function normalizeGoal(name,target,unit,step,goalId=id(),minimum=""){
+export function normalizeGoal(name,target,unit,step,goalId=id(),minimum="",repsPerSet=""){
  const label=String(name??"").trim();
  if(!label)throw new Error("Enter an exercise name.");
  if(!["reps","sets","min","sec","check"].includes(unit))throw new Error("Select a valid unit.");
@@ -38,7 +38,13 @@ export function normalizeGoal(name,target,unit,step,goalId=id(),minimum=""){
  const n=Number(target),s=normalizeStep(step),m=String(minimum??"").trim()===""?n:Number(minimum);
  if(!Number.isInteger(n)||n<1||n>10000)throw new Error(label+": daily target must be a whole number from 1 to 10,000.");
  if(!Number.isInteger(m)||m<1||m>n)throw new Error(label+": minimum must be between 1 and the daily target.");
- return {id:goalId,name:label.slice(0,70),target:n,minimum:m,unit,step:s};
+ const goal={id:goalId,name:label.slice(0,70),target:n,minimum:m,unit,step:s};
+ if(unit==="sets"&&String(repsPerSet??"").trim()!==""){
+  const reps=Number(repsPerSet);
+  if(!Number.isInteger(reps)||reps<1||reps>10000)throw new Error(label+": repetitions per set must be a whole number from 1 to 10,000.");
+  goal.repsPerSet=reps;
+ }
+ return goal;
 }
 // Rebuild only today's plan. Existing counts survive target/step changes,
 // but never transfer silently to a different exercise or measurement unit.
