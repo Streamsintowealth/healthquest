@@ -107,7 +107,7 @@ export function makeWeek(profile,key,legacy={}){
  return record;
 }
 export function replanWeek(record,plan){
- const next={...clone(record),plan:clone(plan)};
+ const next={...clone(record),plan:clone(plan)};delete next.lastAction;next.fills={};
  const compatible=new Set(plan.filter(g=>record.plan.some(old=>sameGoal(old,g))).map(g=>g.id));
  for(const day of Object.keys(next.logs||{}))next.logs[day]=Object.fromEntries(Object.entries(next.logs[day]).filter(([id])=>compatible.has(id)));
  if(!weeklyResult(next).complete)next.bonus=false;
@@ -128,4 +128,71 @@ export function splitRecords(rows){
   if(key.startsWith("week-")&&d.kind==="weekly-v10"&&d.week===key.slice(5))weeks[d.week]=d;
   else if(/^\d{4}-\d{2}-\d{2}$/.test(key))days[key]=d;
  }return {days,weeks};
+}
+
+// V11: checkbox completion, reversible logs, and approved competition plans.
+// The step is a personal logging preference, not part of the scoring agreement.
+export function competitionPlan(plan){
+ return (plan||[]).map(g=>({id:String(g.id),name:String(g.name),unit:g.unit,target:Number(g.target),minimum:Number(g.minimum)||0,repsPerSet:g.unit==="sets"?Number(g.repsPerSet)||0:0}));
+}
+export const sameCompetitionPlan=(a,b)=>JSON.stringify(competitionPlan(a))===JSON.stringify(competitionPlan(b));
+export function restorePlan(plan,oldPlan=[]){
+ return competitionPlan(plan).map(g=>normalizeWeeklyGoal(g.name,g.target,g.unit,oldPlan.find(x=>sameGoal(x,g))?.step||(g.unit==="min"||g.unit==="sec"?5:1),g.id,g.minimum,g.repsPerSet||""));
+}
+export function changeWorkout(w,date,g,action){
+ const goal=w.plan.find(x=>sameGoal(x,g));if(!goal)throw Error("Workout changed. Try again.");
+ if(!weekDays(w.week).includes(date))throw Error("Select a day in this week.");
+ const prior=dayAmount(w,date,goal),total=weeklyAmount(w,goal),rest=w.dayStates?.[date]==="rest";
+ const before={logs:clone(w.logs||{}),fills:clone(w.fills||{}),bonus:!!w.bonus};
+ w.logs??={};w.fills??={};
+ const put=(d,v)=>{w.logs[d]??={};w.logs[d][goal.id]=Math.max(0,v)};
+ if(goal.unit==="check"&&action==="check"){
+  if(rest&&!prior)return w;put(date,prior?0:1);
+ }else if(action==="check"){
+  if(total<goal.target){
+   if(rest)return w;
+   const added=goal.target-total;put(date,prior+added);w.fills[goal.id]={date,added};
+  }else{
+   const fill=w.fills[goal.id];
+   if(fill){put(fill.date,Math.max(0,dayAmount(w,fill.date,goal)-fill.added));delete w.fills[goal.id]}
+   // If manually logged counts already complete the goal, remove only enough
+   // to make it incomplete, newest logs first. The UI confirms this correction.
+   let remove=Math.max(0,weeklyAmount(w,goal)-goal.target+1);
+   for(const d of weekDays(w.week).reverse()){
+    if(!remove)break;
+    const n=dayAmount(w,d,goal),take=Math.min(n,remove);if(take)put(d,n-take);remove-=take;
+   }
+  }
+ }else if(action==="plus"&&!rest){
+  const next=Math.min(700000,prior+goal.step);put(date,next);
+  if(total<goal.target&&total+next-prior>=goal.target)w.fills[goal.id]={date,added:next-prior};
+ }else if(action==="minus"&&prior){
+  const next=Math.max(0,prior-goal.step);put(date,next);
+  if(w.fills[goal.id]?.date===date)w.fills[goal.id].added=Math.max(0,w.fills[goal.id].added-(prior-next));
+  if(weeklyAmount(w,goal)<goal.target)delete w.fills[goal.id];
+ }
+ if(JSON.stringify(before.logs)!==JSON.stringify(w.logs)||JSON.stringify(before.fills)!==JSON.stringify(w.fills))w.lastAction=before;
+ if(!weeklyResult(w).complete)w.bonus=false;
+ return w;
+}
+export function undoWorkout(w){
+ if(!w.lastAction)return w;
+ w.logs=clone(w.lastAction.logs);w.fills=clone(w.lastAction.fills);w.bonus=!!w.lastAction.bonus;delete w.lastAction;return w;
+}
+export function eligibleScores(rows,agreements,key){
+ return rows.filter(r=>r.date===key&&agreements[r.uid]?.approved?.revision===r.revision&&typeof r.revision==="string");
+}
+export function competitionResult(rows){
+ if(rows.length<2)return {outcome:"No contest",winners:[]};
+ const sorted=[...rows].sort((a,b)=>b.points-a.points);
+ if(sorted[0].points===0)return {outcome:"No contest",winners:[]};
+ const winners=sorted.filter(x=>x.points===sorted[0].points);
+ return {outcome:winners.length>1?"Tie":"Winner",winners};
+}
+export function personalBests(records,key){
+ const all=Object.values(records).filter(w=>w.week<=key),prior=all.filter(w=>w.week<key);
+ const bestScore=Math.max(0,...all.map(w=>weeklyResult(w).total));
+ let longest=0;for(const w of all)longest=Math.max(longest,weeklyStreak(records,w.week));
+ return {bestScore,longest,completed:all.filter(w=>weeklyResult(w).complete).length,
+ goals:(records[key]?.plan||[]).map(g=>({name:g.name,unit:g.unit,current:weeklyAmount(records[key],g),best:Math.max(0,...prior.map(w=>{const same=w.plan.find(x=>sameGoal(x,g)&&(x.unit!=="sets"||(x.repsPerSet||0)===(g.repsPerSet||0)));return same?weeklyAmount(w,same):0}))}))};
 }

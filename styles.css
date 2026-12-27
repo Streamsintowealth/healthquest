@@ -623,3 +623,20 @@ button:active:not(:disabled){filter:brightness(.94)}
 .workout-info small .even-split{font-size:11px;color:#72778d}
 .workout-row span.check{display:grid;place-items:center;cursor:default}
 @media(max-width:760px){.workout-list{max-height:none}.day-dot{padding:6px 2px}.workout-info small .even-split{font-size:10px}}
+
+/* V11 compact agreement and undo controls, without adding dashboard panels. */
+.agreement-status{display:flex;align-items:center;justify-content:space-between;width:100%;padding:9px 11px;margin:9px 0;border:1px solid #d8daf1;border-radius:9px;background:#f5f4ff;color:#4430b9;font:inherit;font-size:12px;font-weight:750;text-align:left;touch-action:manipulation;cursor:pointer}
+.agreement-status.approved{background:#eaf9f3;border-color:#cceadf;color:#126b53}
+.agreement-status[hidden],.undo-workout[hidden]{display:none!important}
+.undo-workout{font-size:12px;display:block;margin:8px 0 0 auto;touch-action:manipulation}
+.agreement-card{padding:12px;border:1px solid #e1e4ee;border-radius:12px;background:#f7f8fc;margin:10px 0}
+.agreement-card h3{font-size:15px;margin:0 0 5px;color:#161a35}
+.agreement-card ul{margin:8px 0 10px;padding-left:20px;font-size:13px;line-height:1.6}
+.agreement-card .button{margin-top:6px}
+.goal-status{font-size:11px;color:#5b6075}
+.history-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 14px}
+.history-summary div{border:1px solid #e1e4ee;border-radius:10px;padding:10px;text-align:center}
+.history-summary strong{display:block;font-size:19px;color:#4430b9}
+.history-summary small{font-size:11px;color:#646a85}
+.workout-row .check{touch-action:manipulation;cursor:pointer}
+.workout-row.done button.check[aria-pressed="false"]{background:#fff;color:#4430e9;border-color:#b8bfce;box-shadow:none}
