@@ -1,0 +1,25 @@
+export const TZ="America/New_York";
+export const clone=x=>JSON.parse(JSON.stringify(x));
+export const id=()=>globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
+export function dateKey(time=new Date()){const parts=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(time).map(x=>[x.type,x.value]));return parts.year+"-"+parts.month+"-"+parts.day;}
+export function shiftDay(key,n){const d=new Date(key+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+export function weekStart(key){const d=new Date(key+"T12:00:00Z").getUTCDay();return shiftDay(key,-((d+6)%7))}
+export const weekDays=key=>Array.from({length:7},(_,i)=>shiftDay(weekStart(key),i));
+export function formatDay(key,options={month:"short",day:"numeric"}){return new Intl.DateTimeFormat("en-US",{...options,timeZone:"UTC"}).format(new Date(key+"T12:00:00Z"))}
+export const defaultPlan=()=>[
+ {id:"squat",name:"Shallow squats",target:3,unit:"reps",step:1},
+ {id:"bridge",name:"Glute bridges",target:5,unit:"reps",step:1},
+ {id:"raise",name:"Straight-leg raises",target:10,unit:"reps",step:1},
+ {id:"move",name:"Gentle walk / mobility",target:10,unit:"min",step:5}
+];
+export const defaultProfile=()=>({name:"You",plan:defaultPlan(),restPlan:[{id:"recovery",name:"Planned recovery",target:1,unit:"check",step:1}],bonus:"Gentle mobility or planned recovery",reminder:"18:00",reminderOn:false,room:"",level:"Returning"});
+export function makeDay(profile,rest=false){return {plan:clone(rest?profile.restPlan:profile.plan),progress:{},foods:[],bonus:false,bonusLabel:profile.bonus,rest}}
+export function result(day){if(!day||!day.plan?.length)return {base:0,bonus:0,total:0,complete:false,done:0};const fractions=day.plan.map(g=>Math.max(0,Math.min(1,(day.progress?.[g.id]||0)/g.target)));const complete=fractions.every(x=>x===1);const base=complete?100:Math.min(99,Math.floor(100*fractions.reduce((a,b)=>a+b,0)/fractions.length));const bonus=complete&&day.bonus?20:0;return {base,bonus,total:base+bonus,complete,done:fractions.filter(x=>x===1).length}}
+export function hasActivity(day){return !!day&&(Object.values(day.progress||{}).some(x=>x>0)||day.bonus===true)}
+export function streak(days,today){let d=result(days[today]).complete?today:shiftDay(today,-1),n=0;while(result(days[d]).complete){n++;d=shiftDay(d,-1)}return n}
+export function xp(days){return Object.values(days).reduce((a,d)=>a+result(d).total,0)}
+export function levelFor(points){return 1+Math.floor(points/100)}
+export const goalDone=(day,g)=>(day.progress[g.id]||0)>=g.target;
+export function normalizeGoal(name,target,unit,step,goalId=id()){const n=Number(target),s=Number(step);if(!name.trim()||!Number.isInteger(n)||n<1||n>10000||!Number.isInteger(s)||s<1||s>n)throw new Error("Each goal needs a name, whole-number target (1–10,000), and step no larger than the target.");return {id:goalId,name:name.trim().slice(0,70),target:n,unit,step:s}}
+export function totals(foods){const keys=["kcal","protein","carbs","fat","fiber","sugar","sodium","potassium","calcium","iron","vitc"];return Object.fromEntries(keys.map(k=>[k,{value:foods.reduce((sum,f)=>sum+(Number.isFinite(f.nutrients?.[k])?f.nutrients[k]*f.grams/100:0),0),missing:foods.filter(f=>!Number.isFinite(f.nutrients?.[k])).length}]))}
+export function summarizeRows(rows){const map={};for(const r of rows){if(!map[r.uid])map[r.uid]={uid:r.uid,name:r.name,total:0,days:{}};const p=map[r.uid];if(!p.days[r.date]){p.days[r.date]=r;p.total+=r.points;}}return Object.values(map).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name))}
