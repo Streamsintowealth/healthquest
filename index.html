@@ -2,42 +2,38 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#09211c"><meta name="description" content="Health Quest — build healthy habits together.">
-<title>Health Quest</title><link rel="stylesheet" href="styles.css">
+<title>Health Quest</title><link rel="stylesheet" href="styles.css?v=2">
 </head><body>
 <header class="topbar">
  <a class="brand" href="./" aria-label="Health Quest home"><span class="brandmark" aria-hidden="true">♥</span><span>Health<span>Quest</span></span></a>
- <div class="top-actions"><span id="syncBadge" class="status">On this device</span><button id="remindBtn" class="icon-btn" title="Reminders" aria-label="Reminders">♧</button><button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings">⚙</button><button id="accountBtn" class="button outline small">Sign in</button></div>
+ <div class="top-actions"><span id="syncBadge" class="status">Sign-in required</span><button id="remindBtn" hidden class="icon-btn" title="Reminders" aria-label="Reminders">♧</button><button id="settingsBtn" hidden class="icon-btn" title="Settings" aria-label="Settings">⚙</button><button id="accountBtn" class="button outline small">Sign in</button></div>
 </header>
 <main class="shell">
  <section class="hero" aria-labelledby="heroTitle">
   <div class="hero-photo"></div><div class="hero-inner">
    <div class="hero-copy"><div class="eyebrow" id="todayDate"></div><h1 id="heroTitle">Your daily quest</h1><p id="greeting">Small steps. Stronger together.</p></div>
-   <div class="hero-main">
-    <div class="health"><div class="metric-label"><span id="myName">You</span><span>DAILY PROGRESS</span></div><div class="score-line"><strong id="healthNumber">0<span>/100</span></strong><span id="bonusLabel" class="bonus-pill" hidden></span></div><div class="health-track" role="progressbar" aria-label="Daily progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="healthTrack"><i id="healthFill"></i></div><div class="health-caption" id="healthCaption">Complete your own goals to earn points.</div></div>
+   <div id="signInGate" class="sign-in-gate"><p id="gateNote">Sign in or create an account to personalize your goals and compete with friends.</p><button id="gateSignIn" class="button primary">Sign in / Create account</button><small>Your progress is saved to your account, never to a guest browser.</small></div><div id="heroMain" class="hero-main" hidden>
+    <div class="health"><div class="hero-person"><button id="myAvatarBtn" class="avatar-frame avatar-edit" aria-label="Customize your avatar" title="Customize your avatar"><span>Y</span></button><div class="hero-person-meta"><span id="myName">You</span><small>DAILY PROGRESS</small></div><button id="avatarEditText" class="text-btn avatar-edit-text">Edit avatar</button></div><div class="score-line"><strong id="healthNumber">0<span>/100</span></strong><span id="bonusLabel" class="bonus-pill" hidden></span></div><div class="health-track" role="progressbar" aria-label="Daily progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="healthTrack"><i id="healthFill"></i></div><div class="health-caption" id="healthCaption">Complete your own goals to earn points.</div></div>
     <div class="level-shield"><span>LEVEL</span><strong id="levelNumber">1</strong><small id="xpLabel">0 XP</small><div class="xp-track"><i id="xpFill"></i></div></div>
-    <div class="partner"><div class="metric-label"><span id="partnerName">Your teammate</span><span>DAILY PROGRESS</span></div><div class="score-line"><strong id="partnerNumber">—</strong></div><div class="health-track partner-track"><i id="partnerFill"></i></div><div class="health-caption" id="partnerCaption">Invite someone to compete.</div></div>
+    <div class="partner"><div class="hero-person"><div id="partnerAvatar" class="avatar-frame"><span>?</span></div><div class="hero-person-meta"><span id="partnerName">Your teammate</span><small>DAILY PROGRESS</small></div></div><div class="score-line"><strong id="partnerNumber">—</strong></div><div class="health-track partner-track"><i id="partnerFill"></i></div><div class="health-caption" id="partnerCaption">Invite someone to compete.</div></div>
    </div>
   </div>
  </section>
  <div id="reminderBanner" class="notice" hidden><span>Time for your daily quest. Pick something that feels right today.</span><button class="text-btn" id="dismissReminder">Dismiss</button></div>
  <div id="errorBanner" class="notice error" hidden><span id="errorText"></span><button class="text-btn" id="dismissError">Dismiss</button></div>
- <section class="dashboard">
+ <section id="dashboard" class="dashboard" hidden>
   <article class="panel workout"><div class="panel-head"><div><span class="kicker">MOVE</span><h2>Today's checklist</h2></div><button id="editGoals" class="icon-btn" aria-label="Edit workout goals" title="Edit workout goals">✎</button></div>
    <div id="workoutList" class="workout-list"></div><div id="workoutFoot" class="panel-footer"></div>
-  </article>
-  <article class="panel nutrition"><div class="panel-head"><div><span class="kicker">FUEL</span><h2>Today's nutrition</h2></div><button id="foodHistory" class="icon-btn" aria-label="View food log" title="View food log">≡</button></div>
-   <div class="nutrition-main"><div class="calorie-orb"><span>Energy logged</span><strong id="calories">0</strong><small>kcal</small></div><div class="macro-list"><div><span class="macro protein"></span><span>Protein</span><strong id="protein">0 g</strong></div><div><span class="macro carb"></span><span>Carbs</span><strong id="carbs">0 g</strong></div><div><span class="macro fat"></span><span>Fat</span><strong id="fat">0 g</strong></div><div><span class="macro fiber"></span><span>Fiber</span><strong id="fiber">0 g</strong></div></div></div>
-   <p class="subtle" id="foodSummary">Private food log • no competition points</p><div class="button-row"><button id="addFood" class="button primary grow">+ Log food</button><button id="analyzeFood" class="button outline grow">Nutrition details</button></div>
   </article>
   <article class="panel competition"><div class="panel-head"><div><span class="kicker">COMPETE</span><h2>Weekly challenge</h2></div><button id="roomBtn" class="icon-btn" title="Competition settings" aria-label="Competition settings">⚙</button></div>
    <div class="challenge-line"><span id="challengeName">Consistency challenge</span><small id="weekRange"></small></div><div id="rankList" class="rank-list"></div>
    <div class="weekly-progress"><div class="metric-label"><span>My week</span><strong id="weeklyPoints">0 / 700</strong></div><div class="week-track"><i id="weekFill"></i></div><div id="weekDots" class="day-dots"></div></div><button id="competitionAction" class="button outline block">Invite a competitor</button>
   </article>
  </section>
- <section class="achievements"><button id="streakBtn" class="achievement"><span class="achievement-icon flame">🔥</span><div><strong id="streak">0 days</strong><small>Current streak</small></div></button><button id="milestoneBtn" class="achievement"><span class="achievement-icon">🏆</span><div><strong id="milestone">First quest</strong><small id="milestoneSub">Complete a daily plan</small></div></button><button id="bonusBtn" class="achievement"><span class="achievement-icon">✦</span><div><strong id="bonusStatus">+20 available</strong><small>Optional daily bonus</small></div></button></section>
+ <section id="achievements" class="achievements" hidden><button id="streakBtn" class="achievement"><span class="achievement-icon flame">🔥</span><div><strong id="streak">0 days</strong><small>Current streak</small></div></button><button id="milestoneBtn" class="achievement"><span class="achievement-icon">🏆</span><div><strong id="milestone">First quest</strong><small id="milestoneSub">Complete a daily plan</small></div></button><button id="bonusBtn" class="achievement"><span class="achievement-icon">✦</span><div><strong id="bonusStatus">+20 available</strong><small>Optional daily bonus</small></div></button></section>
  <footer class="footer"><span>Progress is personal. Rest counts, too.</span><button id="howBtn" class="text-btn">How points work</button></footer>
 </main>
 <dialog id="modal"><div class="dialog-head"><h2 id="modalTitle"></h2><button type="button" class="icon-btn" id="closeModal" aria-label="Close">×</button></div><div id="modalBody"></div></dialog>
 <div id="toast" role="status" aria-live="polite" class="toast" hidden></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=2"></script>
 </body></html>

@@ -4,3 +4,35 @@
 @media(max-width:850px){.dashboard{grid-template-columns:1fr 1fr}.competition{grid-column:1/-1}.competition .rank-list{max-height:140px}.hero-main{gap:14px}.health,.partner{padding:12px}.panel{padding:15px}.calorie-orb{width:120px}.macro-list>div,.macro-list strong{font-size:13px}}
 @media(max-width:600px){.topbar{height:55px;padding-inline:12px}.top-actions{gap:5px}.top-actions .status{display:none}.top-actions .icon-btn{min-width:35px;min-height:35px;font-size:19px}.brand{font-size:21px}.brandmark{font-size:23px}.shell{padding:10px 10px 8px}.hero{min-height:unset;border-radius:13px}.hero-inner{padding:13px 10px;gap:12px}.hero-copy p{font-size:12px}.hero-main{grid-template-columns:1fr 63px 1fr;align-items:center;gap:5px}.health,.partner{padding:8px 7px;background:#081c16e8;border-radius:9px}.metric-label{font-size:11px}.hero-main .metric-label{display:block}.hero-main .metric-label span{display:block;max-width:100%;text-align:left;font-size:10px}.hero-main .metric-label span:first-child{font-size:13px}.score-line{min-height:39px;flex-wrap:wrap;gap:3px}.score-line strong{font-size:26px}.score-line strong span{font-size:14px}.bonus-pill{font-size:9px;padding:2px 4px}.health-caption{font-size:10px;min-height:28px}.health-track{height:10px}.level-shield{height:94px}.level-shield strong{font-size:32px}.level-shield span,.level-shield small{font-size:8px}.xp-track{height:5px;margin-bottom:6px}.hero-photo{background-position:center center}.dashboard{grid-template-columns:1fr;gap:10px;margin:10px 0}.competition{grid-column:auto}.panel{padding:12px 14px;gap:10px;border-radius:12px}.workout-list{max-height:unset}.workout-row{min-height:53px}.workout-info strong{font-size:14px}.stepper button{min-width:34px;height:34px}.nutrition-main{min-height:114px;justify-content:center;gap:20px}.calorie-orb{width:104px}.macro-list{max-width:190px;gap:8px}.calorie-orb strong{font-size:28px}.competition .rank-list{min-height:unset}.achievement{padding:12px 4px;gap:5px;flex-direction:column;text-align:center;justify-content:flex-start}.achievement-icon{font-size:23px}.achievement strong{font-size:12px}.achievement small{font-size:10px}.footer{font-size:10px}.footer .text-btn{font-size:11px}.form-grid{grid-template-columns:1fr 1fr}.food-item{flex-wrap:wrap}.button{min-height:42px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Health Quest V2: two-panel account-only dashboard and personal avatars. */
+.hero-photo{background-image:linear-gradient(0deg,#071b17ee 0%,#0a231c65 75%),url("assets/hero-v2.webp")}
+.dashboard{grid-template-columns:1.25fr 1fr}
+.competition{grid-column:auto}
+.panel{min-height:285px}
+.workout-list{max-height:270px}
+.rank-list{max-height:176px}
+.hero-person{display:flex;align-items:center;gap:10px;min-width:0}
+.hero-person-meta{min-width:0;flex:1;display:grid;gap:3px}
+.hero-person-meta>span{font-size:15px;font-weight:800;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero-person-meta small{font-size:9px;letter-spacing:.8px;color:var(--muted);font-weight:700;white-space:nowrap}
+.avatar-frame,.rank-avatar{display:grid;place-items:center;flex-shrink:0;overflow:hidden;border:1px solid #c7b56a;background:radial-gradient(circle at 40% 30%,#3b7152,#153d2d);color:#ffe4a0;font-weight:800;line-height:1;aspect-ratio:1;border-radius:50%}
+.avatar-frame{width:52px;height:52px;font-size:19px;padding:0}
+.avatar-frame img,.rank-avatar img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+.avatar-frame span,.rank-avatar span{font-size:inherit;line-height:1}
+.avatar-edit{cursor:pointer;border:2px solid #e7c575;box-shadow:0 0 15px #d9b84b22}
+.avatar-edit:hover{box-shadow:0 0 15px #d9b84b66}
+.avatar-edit-text{padding:3px 0;font-size:10px;align-self:center}
+.rank-avatar{width:30px;height:30px;font-size:10px}
+.avatar-builder{display:flex;align-items:center;gap:17px;padding:12px 0}
+.avatar-preview{width:100px;height:100px;font-size:26px}
+.sign-in-gate{margin:4px auto 15px;max-width:480px;width:100%;border-radius:14px;border:1px solid #7f9d786b;background:#0b201cdb;padding:18px;backdrop-filter:blur(7px);display:grid;gap:13px;text-align:center}
+.sign-in-gate p{font-size:14px;color:#e5efdd;line-height:1.5}
+.sign-in-gate small{font-size:11px;color:var(--muted)}
+.auth-action-shell{max-width:530px;margin:45px auto;padding:0 16px}
+.auth-action-panel{min-height:unset;padding:23px;gap:16px}
+.auth-action-panel h1{font-size:26px}
+.auth-action-panel .status-message{line-height:1.55;color:#d6e5db}
+.auth-action-panel a.button{text-align:center;text-decoration:none}
+@media(max-width:850px){.dashboard{grid-template-columns:1.15fr 1fr}.competition{grid-column:auto}.hero-main{gap:12px}.hero-person{gap:7px}.avatar-frame{width:44px;height:44px}.avatar-edit-text{font-size:9px}.rank-list{max-height:180px}}
+@media(max-width:600px){.dashboard{grid-template-columns:1fr}.panel{min-height:unset}.workout-list{max-height:none}.hero-person{gap:5px}.avatar-frame{width:32px;height:32px;font-size:12px}.hero-person-meta>span{font-size:12px}.hero-person-meta small{font-size:8px;letter-spacing:0;white-space:normal}.avatar-edit-text{display:none}.avatar-preview{width:88px;height:88px;font-size:24px}.sign-in-gate{padding:14px;margin-bottom:4px}.hero-main{gap:5px}.rank-avatar{width:29px;height:29px;font-size:10px}.auth-action-shell{margin-top:20px}.auth-action-panel{padding:17px}}

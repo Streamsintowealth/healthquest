@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#09211c">
+<title>Health Quest – Account verification</title><link rel="stylesheet" href="styles.css?v=2">
+</head><body>
+<header class="topbar"><a class="brand" href="./" aria-label="Health Quest home"><span class="brandmark" aria-hidden="true">♥</span><span>Health<span>Quest</span></span></a></header>
+<main class="auth-action-shell">
+<section class="panel auth-action-panel" aria-live="polite">
+ <span class="kicker">ACCOUNT SECURITY</span>
+ <h1 id="actionTitle">Checking your link…</h1>
+ <p id="actionMessage" class="status-message">Please wait while we connect to Firebase.</p>
+ <form id="resetForm" class="stack" hidden>
+ <label>New password<input id="newPassword" type="password" required minlength="6" autocomplete="new-password"></label>
+ <label>Confirm new password<input id="confirmPassword" type="password" required minlength="6" autocomplete="new-password"></label>
+ <button class="button primary" type="submit" id="resetSubmit">Update password</button>
+ </form>
+ <button class="button primary" type="button" id="recoverSubmit" hidden>Restore my original email</button>
+ <a class="button outline" href="./?signin=1" id="returnSignIn">Return to sign in</a>
+</section>
+</main><script type="module" src="account-action.js?v=2"></script>
+</body></html>
