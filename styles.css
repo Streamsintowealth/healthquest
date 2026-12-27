@@ -36,3 +36,34 @@
 .auth-action-panel a.button{text-align:center;text-decoration:none}
 @media(max-width:850px){.dashboard{grid-template-columns:1.15fr 1fr}.competition{grid-column:auto}.hero-main{gap:12px}.hero-person{gap:7px}.avatar-frame{width:44px;height:44px}.avatar-edit-text{font-size:9px}.rank-list{max-height:180px}}
 @media(max-width:600px){.dashboard{grid-template-columns:1fr}.panel{min-height:unset}.workout-list{max-height:none}.hero-person{gap:5px}.avatar-frame{width:32px;height:32px;font-size:12px}.hero-person-meta>span{font-size:12px}.hero-person-meta small{font-size:8px;letter-spacing:0;white-space:normal}.avatar-edit-text{display:none}.avatar-preview{width:88px;height:88px;font-size:24px}.sign-in-gate{padding:14px;margin-bottom:4px}.hero-main{gap:5px}.rank-avatar{width:29px;height:29px;font-size:10px}.auth-action-shell{margin-top:20px}.auth-action-panel{padding:17px}}
+
+/* V3 public welcome screen: no personal dashboard content until verified login. */
+.public-landing{
+ position:relative;isolation:isolate;overflow:hidden;
+ min-height:calc(100vh - 112px);min-height:calc(100svh - 112px);
+ border:1px solid #8c793e;border-radius:20px;
+ display:grid;place-items:center;padding:clamp(28px,6vw,72px) 18px;
+ background:linear-gradient(90deg,#061a15df,#071e18aa 55%,#0a241bca),url("assets/hero-v2.webp") center/cover no-repeat;
+ box-shadow:0 20px 50px #0005;
+}
+.landing-content{
+ width:min(100%,610px);text-align:center;
+ display:flex;flex-direction:column;align-items:center;gap:16px;
+}
+.siw-logo{display:block;width:clamp(158px,20vw,235px);height:auto;object-fit:contain;filter:drop-shadow(0 8px 20px #051711c4)}
+.landing-brand{font-size:clamp(10px,1.5vw,13px);letter-spacing:3.5px;color:#e7d298;font-weight:750}
+.landing-content h1{font-size:clamp(42px,7vw,75px);font-weight:850;letter-spacing:-2.8px;line-height:1.05;margin:0;text-shadow:0 3px 18px #0006}
+.landing-content h1 span{color:var(--gold)}
+.landing-tagline{font-size:clamp(14px,2vw,21px);line-height:1.5;color:#e4eade;font-weight:500;margin:0}
+.landing-features{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:6px 0 2px}
+.landing-features span{font-size:12px;font-weight:650;border:1px solid #a2bb8b55;color:#f0eacb;border-radius:99px;padding:7px 13px;background:#0c2b20aa}
+.public-landing .sign-in-gate{max-width:380px;border:1px solid #a1ad7d70;margin:12px auto 0;padding:16px;background:#092119da;gap:11px}
+.public-landing .sign-in-gate .button{min-height:49px;font-size:15px}
+.public-landing .sign-in-gate small{line-height:1.4}
+@media(max-width:600px){
+ .public-landing{min-height:calc(100svh - 85px);padding:26px 13px;border-radius:15px;background-position:60% center}
+ .landing-content{gap:12px}.landing-content h1{letter-spacing:-1.9px}
+ .siw-logo{width:170px}.landing-brand{letter-spacing:2.5px}
+ .landing-features{gap:6px}.landing-features span{font-size:10px;padding:6px 10px}
+ .public-landing .sign-in-gate{margin-top:8px;padding:13px}
+}

@@ -2,17 +2,31 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#09211c"><meta name="description" content="Health Quest — build healthy habits together.">
-<title>Health Quest</title><link rel="stylesheet" href="styles.css?v=2">
+<title>Health Quest</title><link rel="stylesheet" href="styles.css?v=3">
 </head><body>
 <header class="topbar">
  <a class="brand" href="./" aria-label="Health Quest home"><span class="brandmark" aria-hidden="true">♥</span><span>Health<span>Quest</span></span></a>
- <div class="top-actions"><span id="syncBadge" class="status">Sign-in required</span><button id="remindBtn" hidden class="icon-btn" title="Reminders" aria-label="Reminders">♧</button><button id="settingsBtn" hidden class="icon-btn" title="Settings" aria-label="Settings">⚙</button><button id="accountBtn" class="button outline small">Sign in</button></div>
+ <div class="top-actions"><span id="syncBadge" class="status" hidden>Sign-in required</span><button id="remindBtn" hidden class="icon-btn" title="Reminders" aria-label="Reminders">♧</button><button id="settingsBtn" hidden class="icon-btn" title="Settings" aria-label="Settings">⚙</button><button id="accountBtn" hidden class="button outline small">Sign in</button></div>
 </header>
 <main class="shell">
- <section class="hero" aria-labelledby="heroTitle">
+ <section id="publicLanding" class="public-landing" aria-labelledby="landingTitle">
+  <div class="landing-content">
+   <img class="siw-logo" src="assets/streams-into-wealth.webp" alt="Streams Into Wealth logo" width="192" height="144">
+   <div class="landing-brand">STREAMS INTO WEALTH</div>
+   <h1 id="landingTitle">Health <span>Quest</span></h1>
+   <p class="landing-tagline">Build healthy habits. Grow stronger together.</p>
+   <div class="landing-features" aria-label="Health Quest features"><span>Personalized goals</span><span>Daily progress</span><span>Private competitions</span></div>
+   <div id="signInGate" class="sign-in-gate">
+    <p id="gateNote">Sign in or create an account to begin your quest.</p>
+    <button id="gateSignIn" class="button primary">Sign in / Create account</button>
+    <small>Your progress is saved securely to your account.</small>
+   </div>
+  </div>
+ </section>
+ <section id="memberHero" class="hero" aria-labelledby="heroTitle" hidden>
   <div class="hero-photo"></div><div class="hero-inner">
    <div class="hero-copy"><div class="eyebrow" id="todayDate"></div><h1 id="heroTitle">Your daily quest</h1><p id="greeting">Small steps. Stronger together.</p></div>
-   <div id="signInGate" class="sign-in-gate"><p id="gateNote">Sign in or create an account to personalize your goals and compete with friends.</p><button id="gateSignIn" class="button primary">Sign in / Create account</button><small>Your progress is saved to your account, never to a guest browser.</small></div><div id="heroMain" class="hero-main" hidden>
+   <div id="heroMain" class="hero-main" hidden>
     <div class="health"><div class="hero-person"><button id="myAvatarBtn" class="avatar-frame avatar-edit" aria-label="Customize your avatar" title="Customize your avatar"><span>Y</span></button><div class="hero-person-meta"><span id="myName">You</span><small>DAILY PROGRESS</small></div><button id="avatarEditText" class="text-btn avatar-edit-text">Edit avatar</button></div><div class="score-line"><strong id="healthNumber">0<span>/100</span></strong><span id="bonusLabel" class="bonus-pill" hidden></span></div><div class="health-track" role="progressbar" aria-label="Daily progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="healthTrack"><i id="healthFill"></i></div><div class="health-caption" id="healthCaption">Complete your own goals to earn points.</div></div>
     <div class="level-shield"><span>LEVEL</span><strong id="levelNumber">1</strong><small id="xpLabel">0 XP</small><div class="xp-track"><i id="xpFill"></i></div></div>
     <div class="partner"><div class="hero-person"><div id="partnerAvatar" class="avatar-frame"><span>?</span></div><div class="hero-person-meta"><span id="partnerName">Your teammate</span><small>DAILY PROGRESS</small></div></div><div class="score-line"><strong id="partnerNumber">—</strong></div><div class="health-track partner-track"><i id="partnerFill"></i></div><div class="health-caption" id="partnerCaption">Invite someone to compete.</div></div>
@@ -31,9 +45,9 @@
   </article>
  </section>
  <section id="achievements" class="achievements" hidden><button id="streakBtn" class="achievement"><span class="achievement-icon flame">🔥</span><div><strong id="streak">0 days</strong><small>Current streak</small></div></button><button id="milestoneBtn" class="achievement"><span class="achievement-icon">🏆</span><div><strong id="milestone">First quest</strong><small id="milestoneSub">Complete a daily plan</small></div></button><button id="bonusBtn" class="achievement"><span class="achievement-icon">✦</span><div><strong id="bonusStatus">+20 available</strong><small>Optional daily bonus</small></div></button></section>
- <footer class="footer"><span>Progress is personal. Rest counts, too.</span><button id="howBtn" class="text-btn">How points work</button></footer>
+ <footer id="memberFooter" class="footer" hidden><span>Progress is personal. Rest counts, too.</span><button id="howBtn" class="text-btn">How points work</button></footer>
 </main>
 <dialog id="modal"><div class="dialog-head"><h2 id="modalTitle"></h2><button type="button" class="icon-btn" id="closeModal" aria-label="Close">×</button></div><div id="modalBody"></div></dialog>
 <div id="toast" role="status" aria-live="polite" class="toast" hidden></div>
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body></html>
