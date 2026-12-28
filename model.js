@@ -196,3 +196,116 @@ export function personalBests(records,key){
  return {bestScore,longest,completed:all.filter(w=>weeklyResult(w).complete).length,
  goals:(records[key]?.plan||[]).map(g=>({name:g.name,unit:g.unit,current:weeklyAmount(records[key],g),best:Math.max(0,...prior.map(w=>{const same=w.plan.find(x=>sameGoal(x,g)&&(x.unit!=="sets"||(x.repsPerSet||0)===(g.repsPerSet||0)));return same?weeklyAmount(w,same):0}))}))};
 }
+
+// V12: a recurring daily plan, independent daily logs, and a Sunday–Saturday
+// accumulation of 100 workout XP + up to 20 optional challenge XP per day.
+export const dailyDocId=key=>"week-daily-"+weekStart(key);
+export const DAILY_MAX=120, WEEK_MAX=840;
+export const BONUS_IDS=["mobility","recovery","tomorrow","custom"];
+export function normalizeDailyGoal(name,target,unit,step,goalId=id(),minimum="",repsPerSet=""){
+ const goal=normalizeWeeklyGoal(name,unit==="check"?1:target,unit,step,goalId,unit==="check"?0:minimum,repsPerSet);
+ if(goal.target>10000)throw Error(goal.name+": daily target must be at most 10,000.");
+ return goal;
+}
+export function dailyPlan(profile){
+ if(Array.isArray(profile.dailyPlan)&&profile.dailyPlan.length)return clone(profile.dailyPlan);
+ // Avoid silently multiplying an existing weekly workout prescription by seven.
+ const previous=profile.weeklyPlan;
+ if(!Array.isArray(previous)||!previous.length)return (profile.plan||defaultPlan()).map(g=>normalizeDailyGoal(g.name,Math.min(10000,g.target),g.unit,g.step||1,g.id,0,g.repsPerSet||""));
+ return previous.map(g=>{
+  const target=g.unit==="check"?1:Math.max(1,Math.min(10000,Number(g.minimum)>0?Number(g.minimum):Math.ceil(g.target/7)));
+  return normalizeDailyGoal(g.name,target,g.unit,g.step||1,g.id,0,g.repsPerSet||"");
+ });
+}
+export const blankDaily=plan=>({plan:clone(plan),progress:{},fills:{},bonusIds:[]});
+export function dayEntry(w,date){return w?.entries?.[date]||blankDaily(w?.plan||[])}
+export function dailyAmount(w,date,g){return Math.max(0,Number(dayEntry(w,date).progress?.[g.id])||0)}
+export function dailyResult(w,date){
+ if(!w)return {base:0,bonus:0,total:0,complete:false,done:0};
+ const d=dayEntry(w,date),fs=d.plan.map(g=>Math.min(1,Math.max(0,(Number(d.progress?.[g.id])||0)/g.target)));
+ const complete=fs.length>0&&fs.every(x=>x===1);
+ const base=complete?100:fs.length?Math.min(99,Math.floor(100*fs.reduce((a,b)=>a+b,0)/fs.length)):0;
+ const bonus=10*Math.min(2,new Set((d.bonusIds||[]).filter(x=>BONUS_IDS.includes(x))).size);
+ return {base,bonus,total:base+bonus,complete,done:fs.filter(x=>x===1).length};
+}
+export function dailyWeekResult(w){
+ const rs=w?weekDays(w.week).map(d=>dailyResult(w,d)):[];
+ const base=rs.reduce((n,r)=>n+r.base,0),bonus=rs.reduce((n,r)=>n+r.bonus,0),done=rs.filter(r=>r.complete).length;
+ return {base,bonus,total:base+bonus,complete:done===7,done};
+}
+export function makeDailyWeek(profile,key,today,oldWeeks={},oldDays={}){
+ const start=weekStart(key),w={kind:"daily-v12",week:start,plan:dailyPlan(profile),entries:{},dayStates:{},legacyBaseline:0};
+ const prior=oldWeeks[start];
+ for(const date of weekDays(start)){
+  if(date>today)continue;
+  const old=prior?null:oldDays[date],oldPlan=prior?.plan||old?.plan||[],logs=prior?.logs?.[date]||old?.progress||{};
+  if(prior?.dayStates?.[date])w.dayStates[date]=prior.dayStates[date];
+  else if(old?.rest)w.dayStates[date]="rest";
+  const entry=blankDaily(w.plan);
+  for(const g of entry.plan)if(oldPlan.some(p=>sameGoal(p,g))&&Number(logs[g.id])>0)entry.progress[g.id]=g.unit==="check"?1:Math.max(0,Number(logs[g.id]));
+  if(Object.keys(entry.progress).length)w.entries[date]=entry;
+ }
+ w.legacyBaseline=dailyWeekResult(w).total;
+ return w;
+}
+export function splitDailyRecords(rows){
+ const {days,weeks:oldWeeks}=splitRecords(rows),weeks={};
+ for(const [key,w] of Object.entries(rows))if(/^week-daily-\d{4}-\d{2}-\d{2}$/.test(key)&&w.kind==="daily-v12"&&w.week===key.slice(11))weeks[w.week]=w;
+ return {days,oldWeeks,weeks};
+}
+export function replanDailyWeek(w,plan,date){
+ const next=clone(w);next.entries??={};
+ // Freeze previous daily plans, including days with no activity yet.
+ for(const key of weekDays(next.week)){
+  if(key<date){next.entries[key]=clone(dayEntry(w,key));continue}
+  if(key!==date&&!next.entries[key])continue;
+  const old=dayEntry(w,key),d=blankDaily(plan);
+  for(const g of plan){if(old.plan.some(p=>sameGoal(p,g))&&Number(old.progress?.[g.id])>0)d.progress[g.id]=old.progress[g.id]}
+  d.bonusIds=clone(old.bonusIds||[]);next.entries[key]=d;
+ }
+ next.plan=clone(plan);delete next.lastAction;return next;
+}
+export function changeDailyWorkout(w,date,g,action){
+ if(!weekDays(w.week).includes(date))throw Error("Select a day in this week.");
+ const d=clone(dayEntry(w,date)),goal=d.plan.find(x=>sameGoal(x,g));if(!goal)throw Error("Workout changed. Try again.");
+ const prior=Number(d.progress?.[goal.id])||0,rest=w.dayStates?.[date]==="rest";
+ const before=clone(d);d.progress??={};d.fills??={};
+ let n=prior;
+ if(action==="check"){
+  if(prior<goal.target){if(rest)return w;n=goal.target;d.fills[goal.id]=n-prior}
+  else {n=Math.max(0,prior-(d.fills[goal.id]||Math.max(1,prior-goal.target+1)));if(n>=goal.target)n=goal.target-1;delete d.fills[goal.id]}
+ }else if(action==="plus"&&!rest){n=Math.min(100000,prior+goal.step);if(prior<goal.target&&n>=goal.target)d.fills[goal.id]=n-prior}
+ else if(action==="minus"&&prior){n=Math.max(0,prior-goal.step);if(d.fills[goal.id])d.fills[goal.id]=Math.max(0,d.fills[goal.id]-(prior-n));if(n<goal.target)delete d.fills[goal.id]}
+ if(n===prior)return w;
+ d.progress[goal.id]=n;w.entries??={};w.entries[date]=d;
+ w.lastAction={date,entry:before};return w;
+}
+export function undoDailyWorkout(w,date){
+ if(w.lastAction?.date!==date)return w;
+ const prior=w.lastAction.entry;w.entries??={};w.entries[date]=clone(prior);delete w.lastAction;return w;
+}
+export function toggleDailyBonus(w,date,challenge){
+ if(!BONUS_IDS.includes(challenge)||!weekDays(w.week).includes(date))throw Error("Invalid daily challenge.");
+ const d=clone(dayEntry(w,date)),before=clone(d),set=new Set(d.bonusIds||[]);
+ if(set.has(challenge))set.delete(challenge);
+ else{if(set.size>=2)throw Error("Daily bonus maximum reached. Uncheck a challenge to change your selection.");set.add(challenge)}
+ d.bonusIds=[...set];w.entries??={};w.entries[date]=d;w.lastAction={date,entry:before};return w;
+}
+export function dailyLifetime(weeks,oldWeeks,oldDays){
+ return weeklyXP(oldWeeks,oldDays)+Object.values(weeks).reduce((n,w)=>n+Math.max(0,dailyWeekResult(w).total-(Number(w.legacyBaseline)||0)),0);
+}
+export function dailyStreak(records,today){
+ let d=dailyResult(records[weekStart(today)],today).complete?today:shiftDay(today,-1),count=0;
+ // Rest is neutral to a streak; do not award points automatically.
+ while(records[weekStart(d)]){
+  const w=records[weekStart(d)];
+  if(dailyResult(w,d).complete)count++;
+  else if(w.dayStates?.[d]!=="rest")break;
+  d=shiftDay(d,-1);
+ }return count;
+}
+export function dailyBests(records,today){
+ const active=Object.values(records),dates=active.flatMap(w=>weekDays(w.week).filter(d=>d<=today).map(d=>({w,date:d,r:dailyResult(w,d)})));
+ const current=records[weekStart(today)],prior=dates.filter(x=>x.date<today);
+ return {bestScore:Math.max(0,...dates.map(x=>x.r.total)),bestWeek:Math.max(0,...active.map(dailyWeekResult).map(r=>r.total)),longest:Math.max(0,...dates.map(x=>dailyStreak(records,x.date))),completed:dates.filter(x=>x.r.complete).length,goals:dayEntry(current,today).plan.map(g=>({name:g.name,unit:g.unit,current:dailyAmount(current,today,g),best:Math.max(0,...prior.map(x=>dayEntry(x.w,x.date).plan.some(p=>sameGoal(p,g)&&(g.unit!=="sets"||(p.repsPerSet||0)===(g.repsPerSet||0)))?dailyAmount(x.w,x.date,g):0))}))};
+}
