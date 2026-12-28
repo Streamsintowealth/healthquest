@@ -309,3 +309,31 @@ export function dailyBests(records,today){
  const current=records[weekStart(today)],prior=dates.filter(x=>x.date<today);
  return {bestScore:Math.max(0,...dates.map(x=>x.r.total)),bestWeek:Math.max(0,...active.map(dailyWeekResult).map(r=>r.total)),longest:Math.max(0,...dates.map(x=>dailyStreak(records,x.date))),completed:dates.filter(x=>x.r.complete).length,goals:dayEntry(current,today).plan.map(g=>({name:g.name,unit:g.unit,current:dailyAmount(current,today,g),best:Math.max(0,...prior.map(x=>dayEntry(x.w,x.date).plan.some(p=>sameGoal(p,g)&&(g.unit!=="sets"||(p.repsPerSet||0)===(g.repsPerSet||0)))?dailyAmount(x.w,x.date,g):0))}))};
 }
+
+// V13: fair competition scoring, independent from actual daily/lifetime XP.
+// Choose the number of training days yourself. Rest labels never erase logs;
+// the best N daily completion scores count, with 700 maximum base and 140 bonus.
+export function trainingDays(value,fallback=7){
+ const n=Number(value);return Number.isInteger(n)&&n>=1&&n<=7?n:fallback;
+}
+export function fairWeekResult(w,frequency=7,approvedPlan=null){
+ const n=trainingDays(frequency),scores=w?weekDays(w.week).map(date=>{
+  const d=dayEntry(w,date),actual=dailyResult(w,date);
+  if(!approvedPlan?.length)return actual;
+  const fs=approvedPlan.map(g=>{
+   const same=d.plan.find(p=>sameGoal(p,g)&&(g.unit!=="sets"||(Number(p.repsPerSet)||0)===(Number(g.repsPerSet)||0)));
+   const amount=same?Math.max(0,Number(d.progress?.[same.id])||0):0;
+   return Math.min(1,amount/g.target);
+  });
+  const complete=fs.every(x=>x===1),base=complete?100:Math.min(99,Math.floor(100*fs.reduce((a,b)=>a+b,0)/fs.length));
+  return {...actual,base,complete};
+ }):[];
+ const best=[...scores].sort((a,b)=>b.base-a.base).slice(0,n);
+ const raw=best.reduce((sum,r)=>sum+r.base,0),base=Math.min(700,Math.floor(7*raw/n)),bonus=Math.min(140,scores.reduce((sum,r)=>sum+r.bonus,0)),done=Math.min(n,scores.filter(r=>r.complete).length);
+ return {base,bonus,total:base+bonus,complete:done===n,done,days:n,percent:Math.floor(raw/n),raw};
+}
+export function lockPlan(w,plan,revision,room,date){
+ if(w.planLock&&!sameCompetitionPlan(w.plan,plan))throw Error("Your workout plan is already locked for this week.");
+ const next=sameCompetitionPlan(w.plan,plan)?w:replanDailyWeek(w,restorePlan(plan,w.plan),date);
+ next.planLock={revision,room};return next;
+}

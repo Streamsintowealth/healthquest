@@ -1,5 +1,5 @@
 import {firebaseConfig} from "./firebase-config.js";
-import {TZ,clone,id,dateKey,shiftDay,weekStart,weekDays,formatDay,defaultProfile,defaultPlan,makeDay,result,hasActivity,streak,xp,levelFor,normalizeStep,summarizeRows,weeklyDocId,sameGoal,normalizeWeeklyGoal,weeklyPlan,dayAmount,weeklyAmount,weeklyResult,makeWeek,replanWeek,remainingDays,weeklyXP,weeklyStreak,splitRecords,competitionPlan,sameCompetitionPlan,restorePlan,changeWorkout,undoWorkout,eligibleScores,competitionResult,personalBests,dailyDocId,DAILY_MAX,WEEK_MAX,BONUS_IDS,normalizeDailyGoal,dailyPlan,dayEntry,dailyAmount,dailyResult,dailyWeekResult,makeDailyWeek,splitDailyRecords,replanDailyWeek,changeDailyWorkout,undoDailyWorkout,toggleDailyBonus,dailyLifetime,dailyStreak,dailyBests} from "./model.js?v=12";
+import {TZ,clone,id,dateKey,shiftDay,weekStart,weekDays,formatDay,defaultProfile,defaultPlan,makeDay,result,hasActivity,streak,xp,levelFor,normalizeStep,summarizeRows,weeklyDocId,sameGoal,normalizeWeeklyGoal,weeklyPlan,dayAmount,weeklyAmount,weeklyResult,makeWeek,replanWeek,remainingDays,weeklyXP,weeklyStreak,splitRecords,competitionPlan,sameCompetitionPlan,restorePlan,changeWorkout,undoWorkout,eligibleScores,competitionResult,personalBests,dailyDocId,DAILY_MAX,WEEK_MAX,BONUS_IDS,normalizeDailyGoal,dailyPlan,dayEntry,dailyAmount,dailyResult,dailyWeekResult,makeDailyWeek,splitDailyRecords,replanDailyWeek,changeDailyWorkout,undoDailyWorkout,toggleDailyBonus,dailyLifetime,dailyStreak,dailyBests,trainingDays,fairWeekResult,lockPlan} from "./model.js?v=13";
 import {avatarChoices,defaultAvatarPrefs,validPrefs,validAvatar,drawAvatar,photoAvatar} from "./avatar.js?v=2";
 
 const $=id=>document.getElementById(id);
@@ -8,7 +8,7 @@ const fmt=n=>Math.round(n).toLocaleString("en-US");
 const configured=!!(firebaseConfig.apiKey&&firebaseConfig.projectId&&firebaseConfig.authDomain);
 // Remove only the legacy Health Quest guest cache and nutrition API key.
 try{localStorage.removeItem("healthquest-v1");localStorage.removeItem("hq_usda_key")}catch{}
-let profile=defaultProfile(),days={},oldWeeks={},weeks={},today=dateKey(),week=weekStart(today),loggingDate=today,auth=null,db=null,F=null,user=null,ready=false,room=null,scores=[],lastScores=[],roomAvatars={},agreements={},previousAgreements={},agreementsReady=false,unsub=[],roomUnsub=[],roomObserved="",cloudReady=false,authResolved=false;
+let profile=defaultProfile(),days={},oldWeeks={},weeks={},today=dateKey(),week=weekStart(today),loggingDate=today,auth=null,db=null,F=null,user=null,ready=false,room=null,scores=[],lastScores=[],previousV12Scores=[],roomAvatars={},agreements={},previousAgreements={},agreementsReady=false,commitments={},commitmentsReady=false,unsub=[],roomUnsub=[],roomObserved="",cloudReady=false,authResolved=false;
 let accountEpoch=0;
 let toastTimer,reminderDismiss="",lastReminder="",activeDialog="";
 const dialog=$("modal"),body=$("modalBody");
@@ -52,6 +52,8 @@ $("closeModal").onclick=close;dialog.addEventListener("close",()=>{if(!dialog.op
 const current=()=>weeks[week]||makeDailyWeek(profile,week,today,oldWeeks,days);
 const allWeeks=()=>({...weeks,[week]:current()});
 const lifetime=()=>dailyLifetime(allWeeks(),oldWeeks,days);
+const currentFrequency=(w=current())=>trainingDays(commitments[user?.uid]?.days??w.trainingDays??profile.trainingDays);
+const approvedPlan=()=>agreements[user?.uid]?.approved?.plan||null;
 function signedIn(){return !!(user?.emailVerified&&cloudReady&&ready)}
 function writable(){if(!signedIn()){toast("Sign in with a verified account first.");account();return false}return true}
 async function saveProfile(next){if(!writable())return false;const previous=profile,epoch=accountEpoch,uid=user.uid;profile=clone(next);render();try{const delta=Object.fromEntries(Object.entries(next).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(previous[k])));if(Object.keys(delta).length)await F.updateDoc(F.doc(db,"users",uid),delta);if(epoch!==accountEpoch)return false;if(next.room&&next.room===previous.room&&next.avatar!==previous.avatar)await publishAvatar(next.room);return epoch===accountEpoch}catch(e){if(epoch===accountEpoch){profile=previous;render();error(e)}return false}}
@@ -67,7 +69,7 @@ function mutateWeek(change,{defaults=false,publish=true,key=week}={}){
    const ps=await tx.get(profileRef),ws=await tx.get(ref);
    if(!ps.exists())throw Error("Account could not be loaded. Sign in again.");
    const latest={...defaultProfile(),...ps.data()};
-   const before=ws.exists()?ws.data():makeDailyWeek(latest,key,today,oldWeeks,days);
+   const before=ws.exists()?ws.data():{...makeDailyWeek(latest,key,today,oldWeeks,days),trainingDays:trainingDays(latest.trainingDays)};
    const next=change(clone(before),latest);
    if(defaults)tx.update(profileRef,{dailyPlan:next.plan});
    tx.set(ref,next);return {before,next};
@@ -101,6 +103,10 @@ function workoutSummary(g,w,date){
  const reps=g.unit==="sets"&&g.repsPerSet?'<span class="set-note">'+fmt(g.repsPerSet)+' reps/set · '+fmt(amount*g.repsPerSet)+' / '+fmt(g.target*g.repsPerSet)+' reps</span>':"";
  return main+minimum+reps+workoutMeter(g,amount);
 }
+function previousCompetitionResult(){
+ const key=shiftDay(week,-7),fair=eligibleScores(lastScores,previousAgreements,key);
+ return competitionResult(fair.length?fair:eligibleScores(previousV12Scores,previousAgreements,key));
+}
 function render(){const visible=signedIn();
  $("publicLanding").hidden=visible;$("memberHero").hidden=!visible;$("memberFooter").hidden=!visible;$("signInGate").hidden=visible;$("heroMain").hidden=!visible;$("dashboard").hidden=!visible;$("achievements").hidden=!visible;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;$("memberNav").hidden=!visible;$("myAvatarBtn").hidden=!visible;$("partnerDaily").hidden=!visible||!room;
  $("syncBadge").textContent=visible?"Cloud account":!configured?"Setup needed":!authResolved?"Connecting…":user&&!user.emailVerified?"Verify email":user?"Loading account":"Sign-in required";
@@ -108,11 +114,11 @@ function render(){const visible=signedIn();
  $("heroTitle").textContent=visible?"Your daily quest":"Health Quest";
  $("gateNote").textContent=!configured?"Connect Firebase to enable secure accounts.":!authResolved?"Connecting securely…":user&&!user.emailVerified?"Verify your email, then sign in again to begin.":user?"Loading your personal dashboard…":"Sign in or create an account to begin your quest.";
  $("gateSignIn").textContent=user?(user.emailVerified?"Account options":"Verify email"):"Sign in / Create account";
- if(!visible){clearReward();$("agreementBtn").hidden=true;$("undoWorkoutBtn").hidden=true;$("greeting").textContent="Small steps. Stronger together.";$("reminderBanner").hidden=true;
+ if(!visible){clearReward();$("agreementBtn").hidden=true;$("undoWorkoutBtn").hidden=true;$("frequencySummary").textContent="";$("trainingDaysBtn").textContent="Set days";$("greeting").textContent="Small steps. Stronger together.";$("reminderBanner").hidden=true;
  for(const key of ["workoutList","workoutFoot","rankList","weekDots","myAvatarBtn","partnerAvatar","healthNumber","partnerNumber","myName","partnerName","healthCaption","partnerCaption","levelNumber","xpLabel","weeklyPoints","challengeName","streak","milestone","milestoneSub","bonusStatus","bonusLabel","xpNext","bonusHint","championLabel","logDateLabel","weekScheduleNote"])$(key).textContent="";
  for(const key of ["healthFill","partnerFill","xpFill","weekFill","milestoneFill"])$(key).style.width="0%";
  $("healthTrack").setAttribute("aria-valuenow","0");return}
- const w=current(),r=dailyResult(w,today),wr=dailyWeekResult(w),records=allWeeks(),allxp=lifetime(),level=levelFor(allxp),s=dailyStreak(records,today),dayList=weekDays(week);
+ const w=current(),r=dailyResult(w,today),wr=fairWeekResult(w,currentFrequency(w),approvedPlan()),records=allWeeks(),allxp=lifetime(),level=levelFor(allxp),s=dailyStreak(records,today),dayList=weekDays(week);
  if(!dayList.includes(loggingDate)||loggingDate>today)loggingDate=today;
  const rest=w.dayStates?.[loggingDate]==="rest",remaining=remainingDays(w,today).length,selected=dayEntry(w,loggingDate),sc=dailyResult(w,loggingDate);
  $("todayDate").textContent=formatDay(today,{weekday:"long",month:"short",day:"numeric"})+" · Resets at midnight";
@@ -122,6 +128,7 @@ function render(){const visible=signedIn();
  $("healthCaption").textContent=r.complete?(r.bonus?"Daily quest + bonus complete!":"Daily quest complete!"):(r.done+" of "+dayEntry(w,today).plan.length+" daily goals complete");
  $("memberHero").classList.toggle("quest-complete",r.complete);
  $("levelNumber").textContent=level;$("xpLabel").textContent=fmt(r.total)+"/120 XP";$("xpFill").style.width=(r.total/DAILY_MAX*100)+"%";$("xpNext").textContent=fmt(allxp)+" lifetime XP · "+fmt(100-allxp%100)+" to level "+(level+1);
+ $("editGoals").textContent=w.planLock||approvedPlan()?"Locked 🔒":"Edit";
  $("logDateLabel").textContent=(loggingDate===today?"Logging today":formatDay(loggingDate,{weekday:"long",month:"short",day:"numeric"}))+(rest?" • Rest day":"");
  $("workoutList").innerHTML=selected.plan.map(g=>{
   const amount=dailyAmount(w,loggingDate,g),logged=amount,done=amount>=g.target;
@@ -131,27 +138,29 @@ function render(){const visible=signedIn();
  $("workoutFoot").innerHTML='<span class="subtle">'+(rest?"Recovery day • no activity required":sc.done+" / "+selected.plan.length+" workouts complete")+'</span><button class="text-btn" id="restToggle">'+(rest?"Make workout day":"Manage day")+'</button>';
  $("restToggle").onclick=()=>dayDialog(loggingDate);$("undoWorkoutBtn").hidden=w.lastAction?.date!==loggingDate;
  $("weeklyPoints").textContent=fmt(wr.total)+" / "+WEEK_MAX;$("weekFill").style.width=Math.min(100,wr.total/WEEK_MAX*100)+"%";
+ const committed=!!commitments[user.uid];$("trainingDaysBtn").textContent=room&&!committed?"Set days":wr.days+" days"+(room?" 🔒":"");
+ $("frequencySummary").textContent=(room&&!committed?"Choose your weekly workout days to join the ranking. ": "")+wr.done+" / "+wr.days+" workout days complete · "+wr.percent+"% commitment · "+wr.bonus+" bonus points";
  $("weekRange").textContent=formatDay(dayList[0])+" – "+formatDay(dayList[6])+" • ET";
  $("weekDots").innerHTML=dayList.map((date,i)=>{
   const state=w.dayStates?.[date]||"workout",dr=dailyResult(w,date),logged=dr.total>0;
   const cls=state==="rest"?"rest-day":state==="done"||dr.complete?"completed":logged?"partial":"";
   return '<button type="button" class="day-dot '+cls+(date===today?" today":"")+(date===loggingDate?" selected-day":"")+'" data-date="'+date+'" aria-label="'+esc(formatDay(date,{weekday:"long",month:"short",day:"numeric"})+": "+(state==="rest"?"rest":state==="done"||dr.complete?"completed":"planned workout")+". Manage day")+'"><i>'+(state==="rest"?"☾":"")+'</i>'+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][i]+'</button>';
  }).join("");
- $("weekScheduleNote").textContent="Tap a day to log, cross off, or rest. "+remaining+" planned days left. Weekly points combine daily XP.";
+ $("weekScheduleNote").textContent="Tap any day to log or rest. Moving rest days never erases progress.";
  $("challengeName").textContent=room?.challenge||"Consistency challenge";
  const own={uid:user.uid,name:profile.name,date:week,points:wr.total,complete:wr.complete,bonus:wr.bonus};
- const valid=eligibleScores(scores,agreements,week),rows=summarizeRows(room?valid:[own]),partnerRows=rows.filter(x=>x.uid!==user.uid),p=partnerRows[0],pr=p?.days[week],a=agreements[user.uid],pending=a&&a.proposed.revision!==a.approved?.revision;
+ const valid=eligibleScores(scores,agreements,week),rows=summarizeRows(room?valid:[own]),partnerRows=rows.filter(x=>x.uid!==user.uid),p=partnerRows[0],pr=p?.days[week],a=agreements[user.uid],pending=a&&!a.approved;
  $("agreementBtn").hidden=!room;
  $("agreementBtn").classList.toggle("approved",!!a?.approved&&!pending);
- $("agreementBtn").textContent=!agreementsReady?"Loading goal agreements…":!a?"🔒 Agree on daily goals ›":pending?(a.approved?"⏳ Adjustment awaiting approval ›":"⏳ Goals awaiting approval ›"):"✓ Daily goals approved ›";
- const awaiting=Object.values(agreements).filter(x=>x.uid!==user.uid&&x.proposed.revision!==x.approved?.revision).length;
+ $("agreementBtn").textContent=!agreementsReady?"Loading goal agreements…":!a?"🔒 Agree on daily goals ›":pending?"⏳ Goals awaiting approval ›":"✓ Workouts locked this week ›";
+ const awaiting=Object.values(agreements).filter(x=>x.uid!==user.uid&&!x.approved).length;
  if(awaiting)$("agreementBtn").textContent+=" • "+awaiting+" to review";
  $("partnerName").textContent=p?.name||"Your teammate";$("partnerAvatar").innerHTML=avatarMarkup(p?roomAvatars[p.uid]:"",p?.name||"?");$("partnerNumber").innerHTML=pr?fmt(pr.points)+"<span> pts</span>":"—";$("partnerFill").style.width=Math.min(100,pr?pr.points/WEEK_MAX*100:0)+"%";$("partnerCaption").textContent=pr?(pr.complete?"Weekly goal complete":"Working toward weekly goals"):"Waiting for an approved score";
  if(room){
   const ranking=rows.map((row,i)=>'<div class="rank '+(i===0&&row.total>0?'lead':'')+'"><span>'+(i===0&&row.total>0?"♛":i+1)+'</span><div class="rank-avatar">'+avatarMarkup(row.uid===user.uid?profile.avatar:roomAvatars[row.uid],row.name)+'</div><span class="rank-name">'+esc(row.name)+(row.uid===user.uid?" (you)":"")+'</span><strong>'+fmt(row.total)+' pts</strong></div>').join("");
-  $("rankList").innerHTML=ranking+(!rows.some(x=>x.uid===user.uid)?'<div class="rank"><span>•</span><div class="rank-avatar">'+avatarMarkup(profile.avatar,profile.name)+'</div><span class="rank-name">'+esc(profile.name)+' (you)</span><strong class="goal-status">'+(a?.approved?"Syncing":"Pending")+'</strong></div>':"");$("competitionAction").textContent="Competition & results";
+  $("rankList").innerHTML=ranking+(!rows.some(x=>x.uid===user.uid)?'<div class="rank"><span>•</span><div class="rank-avatar">'+avatarMarkup(profile.avatar,profile.name)+'</div><span class="rank-name">'+esc(profile.name)+' (you)</span><strong class="goal-status">'+(a?.approved&&!committed?"Set days":a?.approved?"Syncing":"Pending")+'</strong></div>':"");$("competitionAction").textContent="Competition & results";
  }else{$("rankList").innerHTML='<div class="rank"><span>•</span><div class="rank-avatar">'+avatarMarkup(profile.avatar,profile.name)+'</div><span class="rank-name">'+esc(profile.name)+'</span><strong>'+fmt(wr.total)+' pts</strong></div>';$("competitionAction").textContent="Invite a competitor"}
- const prev=competitionResult(eligibleScores(lastScores,previousAgreements,shiftDay(week,-7))),winners=prev.winners;
+ const prev=previousCompetitionResult(),winners=prev.winners;
  $("championLabel").hidden=!room||!winners.length;$("championLabel").textContent=winners.length?"🏆 Last week: "+(winners.length>1?"Shared victory • ":"")+winners.map(x=>x.name).join(" & "):"";
  $("streak").textContent=s+" "+(s===1?"day":"days");
  const completed=Object.values(records).flatMap(x=>weekDays(x.week).filter(d=>d<=today).map(d=>dailyResult(x,d))).filter(x=>x.complete).length,next=[1,7,30,100,365].find(n=>n>completed);
@@ -162,7 +171,7 @@ function render(){const visible=signedIn();
 function dayDialog(date){
  if(!writable()||!weekDays(week).includes(date))return;
  const state=current().dayStates?.[date]||"workout",past=date<=today;
- show("Manage "+formatDay(date,{weekday:"long",month:"short",day:"numeric"}),'<p class="form-note">Cross off a completed day or mark it as rest. Neither adds exercise points. Do not make up workouts if you need recovery. You can request a goal adjustment.</p><p class="form-title">Status: '+(state==="rest"?"Rest day":state==="done"?"Completed":"Planned workout")+'</p><div class="stack"><button id="chooseLogDate" class="button primary" '+(!past?'disabled':'')+'>Log this day</button><button id="markDone" class="button outline" '+(!past?'disabled':'')+'>✓ Cross off day</button><button id="markRest" class="button outline">☾ Mark rest day</button><button id="markWorkout" class="button outline">Planned workout day</button></div>',"day");
+ show("Manage "+formatDay(date,{weekday:"long",month:"short",day:"numeric"}),'<p class="form-note">Cross off a completed day or mark it as rest. Your logged activity and bonus points remain saved. Rest days can move without approval; the best committed number of workout days count. Rest whenever needed.</p><p class="form-title">Status: '+(state==="rest"?"Rest day":state==="done"?"Completed":"Planned workout")+'</p><div class="stack"><button id="chooseLogDate" class="button primary" '+(!past?'disabled':'')+'>Log this day</button><button id="markDone" class="button outline" '+(!past?'disabled':'')+'>✓ Cross off day</button><button id="markRest" class="button outline">☾ Mark rest day</button><button id="markWorkout" class="button outline">Planned workout day</button></div>',"day");
  $("chooseLogDate").onclick=()=>{if(past){loggingDate=date;close();render()}};
  const mark=async next=>{try{const saved=await mutateWeek(w=>{w.dayStates??={};w.dayStates[date]=next;return w},{publish:false});if(saved){if(past)loggingDate=date;close();render();toast(next==="rest"?"Rest day saved.":next==="done"?"Day crossed off.":"Workout day saved.")}}catch(e){error(e)}};
  $("markDone").onclick=()=>{if(past)void mark("done")};$("markRest").onclick=()=>mark("rest");$("markWorkout").onclick=()=>mark("workout");
@@ -183,22 +192,16 @@ $("workoutList").addEventListener("click",async e=>{
  }catch(e){error(e)}
 });
 $("undoWorkoutBtn").onclick=async()=>{if(!writable())return;try{const date=loggingDate,saved=await mutateWeek(w=>undoDailyWorkout(w,date));if(saved){rewardWeek(saved,false,false,date);toast("Last workout action undone.")}}catch(e){error(e)}};
-async function saveGoalPlans(plan,kind="Goal adjustment"){
+async function saveGoalPlans(plan,kind="Daily goals"){
+ if(current().planLock)throw Error("Your approved workouts are locked until Sunday.");
  if(profile.room){
   if(!room||!agreementsReady)throw Error("Competition agreements are loading. Try again shortly.");
   const live=await F.getDoc(agreementPath(profile.room,week,user.uid)),a=live.exists()?live.data():null;
-  if(a?.approved){
-   // The approved plan stays active while a revised plan is reviewed.
-   if(sameCompetitionPlan(a.approved.plan,plan)){
-    if(a.proposed.revision!==a.approved.revision)await submitProposal(plan,kind);
-    return "unchanged";
-   }
-   await submitProposal(plan,kind);return "proposed";
-  }
-  // Unapproved personal plans remain editable. Any existing request gets a fresh revision.
-  if(a&&await submitProposal(plan,kind))return "proposed";
+  if(a?.approved)throw Error("Your approved workouts are locked until Sunday.");
+  if(a)await submitProposal(plan,"Daily goals");
  }
  const saved=await mutateWeek(w=>{
+  if(w.planLock)throw Error("Your approved workouts are locked until Sunday.");
   const next=plan.map(g=>{const old=w.plan.find(p=>p.id===g.id&&p.unit===g.unit);return old?{...g,step:old.step}:g});
   return replanDailyWeek(w,next,today);
  },{defaults:true});return saved?"saved":false;
@@ -241,10 +244,11 @@ function intervalEditor(goal){
  };
 }
 let savingGoals=false;
-function goalEditor(mode="Goal adjustment"){
+function goalEditor(mode="Daily goals"){
  if(!writable()||savingGoals)return;
- if(typeof mode!=="string")mode="Goal adjustment";
- const a=agreements[user.uid],pending=a&&a.proposed.revision!==a.approved?.revision;
+ if(typeof mode!=="string")mode="Daily goals";
+ if(current().planLock||approvedPlan()){show("Workouts locked",'<p class="form-note">Your approved daily workout targets cannot change until Sunday. You can still log or undo progress, change tap intervals, choose rest days, and complete bonus challenges without approval.</p>'+goalList(approvedPlan()||current().plan),"locked");return}
+ const a=agreements[user.uid],pending=a&&!a.approved;
  let draft=clone(pending?restorePlan(a.proposed.plan,current().plan):current().plan).map(g=>({...g,minimum:g.minimum||"",repsPerSet:g.repsPerSet??""}));
  const read=()=>body.querySelectorAll("[data-field]").forEach(el=>{const g=draft[Number(el.dataset.index)];if(g)g[el.dataset.field]=el.value});
  function draw(){
@@ -253,7 +257,7 @@ function goalEditor(mode="Goal adjustment"){
   const number=(field,label,placeholder="",max=10000)=>'<label class="goal-number-field"><span data-goal-label="'+field+'">'+label+'</span><input type="number" min="'+(field==="minimum"?0:1)+'" max="'+max+'" step="1" inputmode="numeric"'+attrs+field+'" value="'+esc(g[field]??"")+'" placeholder="'+esc(placeholder)+'"></label>';
   return '<div class="editor-row compact-goal"><div class="goal-editor-top"><label>Exercise name<input maxlength="70" required'+attrs+'name" value="'+esc(g.name)+'" placeholder="e.g. Push-ups"></label><button type="button" class="icon-btn delete-goal" data-index="'+i+'" aria-label="Remove exercise">×</button></div><div class="goal-fields"><label class="goal-unit-field">Track by<select'+attrs+'unit">'+Object.entries({...unitNames,check:"Check off"}).map(([key,label])=>'<option value="'+key+'" '+(g.unit===key?'selected':'')+'>'+label+'</option>').join("")+'</select></label>'+number("repsPerSet","Reps per set","e.g. 5",10000)+number("target","Daily target")+number("minimum","Daily minimum (optional)","None")+'</div><p class="goal-set-total form-note" aria-live="polite" hidden></p></div>';
  }).join("");
- show(mode==="Recovery adjustment"?"Request recovery adjustment":"Edit daily goals",'<form id="goalForm" class="stack compact-goal-form" novalidate><p class="form-note">Set achievable daily targets. They repeat each day. Previous days keep their original targets. Change +/− amounts on the checklist. '+(a?.approved?'Your agreed targets stay active until another competitor approves a change. Rest whenever needed.':'')+'</p><div class="goal-rows">'+rows+'</div><button type="button" class="button outline" id="newGoal">+ Add workout</button><div class="goal-save-bar"><p class="inline-message" id="goalSaveMessage" role="status" hidden></p><button id="saveGoals" type="submit" class="button primary">Save daily goals</button><p class="goal-save-note">Changes apply today and onward. Competition changes require approval.</p></div></form>',"goals");
+ show("Edit daily goals",'<form id="goalForm" class="stack compact-goal-form" novalidate><p class="form-note">Set achievable daily targets. They repeat each day. Once approved, targets lock until Sunday. Change +/− amounts on the checklist.</p><div class="goal-rows">'+rows+'</div><button type="button" class="button outline" id="newGoal">+ Add workout</button><div class="goal-save-bar"><p class="inline-message" id="goalSaveMessage" role="status" hidden></p><button id="saveGoals" type="submit" class="button primary">Save daily goals</button><p class="goal-save-note">Edits apply before approval. Once approved, workouts lock until Sunday.</p></div></form>',"goals");
  const form=$("goalForm"),save=$("saveGoals"),message=$("goalSaveMessage");
  const updateRow=el=>{
   const row=el.closest(".compact-goal"),u=el.value,sets=u==="sets",check=u==="check";
@@ -298,11 +302,11 @@ function bonusDialog(){
 }
 $("bonusBtn").onclick=bonusDialog;
 $("streakBtn").onclick=()=>{if(!writable())return;const records=allWeeks(),ks=Object.keys(records).sort().reverse().slice(0,26),legacy=Object.keys(days).sort().reverse().slice(0,30),old=Object.keys(oldWeeks).sort().reverse().slice(0,26),best=dailyBests(records,today);
- show("Progress history",'<div class="history-summary"><div><strong>'+best.bestScore+'</strong><small>Best daily XP</small></div><div><strong>'+best.longest+'</strong><small>Best day streak</small></div><div><strong>'+best.bestWeek+'</strong><small>Best weekly XP</small></div></div><p class="form-title">'+dailyStreak(records,today)+'-day streak · '+best.completed+' days complete</p><p class="form-note">Previous weeks and lifetime XP are retained. Rest days do not break a streak.</p><details><summary>Workout history & personal bests</summary><table class="detail-table">'+best.goals.map(g=>'<tr><td>'+esc(g.name)+'</td><td>'+fmt(g.current)+' '+esc(unitText(g.unit,2))+' today<br>Previous daily best: '+fmt(g.best)+'</td></tr>').join("")+'</table></details><table class="detail-table">'+ks.map(k=>'<tr><td>'+formatDay(k)+' – '+formatDay(shiftDay(k,6))+'</td><td>'+dailyWeekResult(records[k]).total+' / 840 XP</td></tr>').join("")+'</table>'+(old.length?'<details><summary>Prior weekly history (V11)</summary><table class="detail-table">'+old.map(k=>'<tr><td>'+formatDay(k)+'</td><td>'+weeklyResult(oldWeeks[k]).total+' XP</td></tr>').join("")+'</table></details>':"")+(legacy.length?'<details><summary>Previous daily history</summary><table class="detail-table">'+legacy.map(k=>'<tr><td>'+formatDay(k)+'</td><td>'+result(days[k]).total+' XP</td></tr>').join("")+'</table></details>':"")+ (room?'<button class="button outline" id="progressCompetitionHistory">Competition history</button>':""), "streak");
+ show("Progress history",'<div class="history-summary"><div><strong>'+best.bestScore+'</strong><small>Best daily XP</small></div><div><strong>'+best.longest+'</strong><small>Best day streak</small></div><div><strong>'+best.bestWeek+'</strong><small>Best weekly XP</small></div></div><p class="form-title">'+dailyStreak(records,today)+'-day streak · '+best.completed+' days complete</p><p class="form-note">Previous weeks and lifetime XP are retained. Rest days do not break a streak.</p><details><summary>Workout history & personal bests</summary><table class="detail-table">'+best.goals.map(g=>'<tr><td>'+esc(g.name)+'</td><td>'+fmt(g.current)+' '+esc(unitText(g.unit,2))+' today<br>Previous daily best: '+fmt(g.best)+'</td></tr>').join("")+'</table></details><table class="detail-table">'+ks.map(k=>'<tr><td>'+formatDay(k)+' – '+formatDay(shiftDay(k,6))+'</td><td>'+dailyWeekResult(records[k]).total+' actual XP</td></tr>').join("")+'</table>'+(old.length?'<details><summary>Prior weekly history (V11)</summary><table class="detail-table">'+old.map(k=>'<tr><td>'+formatDay(k)+'</td><td>'+weeklyResult(oldWeeks[k]).total+' XP</td></tr>').join("")+'</table></details>':"")+(legacy.length?'<details><summary>Previous daily history</summary><table class="detail-table">'+legacy.map(k=>'<tr><td>'+formatDay(k)+'</td><td>'+result(days[k]).total+' XP</td></tr>').join("")+'</table></details>':"")+ (room?'<button class="button outline" id="progressCompetitionHistory">Competition history</button>':""), "streak");
  if(room)$("progressCompetitionHistory").onclick=competitionHistory;
 };
 $("milestoneBtn").onclick=()=>{if(!writable())return;const n=dailyBests(allWeeks(),today).completed;show("Milestones",'<p class="form-title">'+n+' successful '+(n===1?"day":"days")+' • Level '+levelFor(lifetime())+'</p><div class="badge-row">'+[1,7,30,100,365].map(k=>'<span class="chip">'+(n>=k?'✓ ':'○ ')+k+' '+(k===1?'day':'days')+'</span>').join("")+'</div><p class="form-note">Earn up to 100 XP from daily goals and 20 optional bonus XP. Previous XP is retained.</p>',"milestone")};
-$("howBtn").onclick=()=>show("How points work",'<ul class="list-simple"><li>Your checklist, health bar and daily XP start fresh every midnight Eastern Time.</li><li>Each personal daily goal receives equal weight. Full completion earns 100 XP, partial progress earns proportional XP.</li><li>Choose up to two optional bonus challenges each day, 10 XP apiece. Extra volume beyond a goal earns no extra points.</li><li>Daily totals accumulate in the Sunday–Saturday competition, up to 840 XP. A new week starts Sunday at midnight. Ties are shared.</li><li>Another member must approve your daily goals. Midweek approved adjustments apply from today onward, preserving earlier daily targets. Rest whenever needed; no automatic deductions or forced catch-up.</li><li>Prior XP and records stay intact. Converted weekly targets start at your old daily minimum, or one seventh of the weekly target rounded up. Edit them as desired. Scores are self-reported; the bar is not physical health.</li></ul>',"how");
+$("howBtn").onclick=()=>show("How points work",'<ul class="list-simple"><li>Your checklist, health bar and daily XP start fresh every midnight Eastern Time.</li><li>Each daily goal has equal weight. Full completion earns 100 actual XP, and two optional bonus challenges can earn 20 more.</li><li>Set your own number of workout days (1–7). No peer approval is needed. Competition frequency is fixed once saved for this week, so everyone can compete fairly.</li><li>Weekly competition base is the average completion of your best committed number of days, scaled to 700 points. Five of five fully completed and seven of seven both earn 700. Daily bonuses add up to 140 more, including on rest days.</li><li>Only your workout targets need a one-time peer approval each week. They are locked until Sunday. Rest days can move freely; rest never removes your logged points. No extra reps beyond a goal or extra days beyond a full commitment earn base points.</li><li>Actual daily and lifetime XP remain separate from normalized competition points. Sunday starts a fresh competition. Ties are shared. Scores are self-reported.</li></ul>',"how");
 function checkReminder(){
  const now=new Date(),time=now.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:TZ}),friday=today===shiftDay(week,5),weeklyDue=friday&&profile.fridayReminder!==false&&time>=profile.reminder,dailyDue=profile.reminderOn&&time>=profile.reminder;
  const due=signedIn()&&!dailyResult(current(),today).complete&&(weeklyDue||(dailyDue&&current().dayStates?.[today]!=="rest"&&current().dayStates?.[today]!=="done"))&&reminderDismiss!==today;
@@ -316,7 +320,7 @@ function reminders(){if(!writable())return;show("Reminders",'<form id="reminderF
  $("reminderForm").onsubmit=async e=>{e.preventDefault();if(await saveProfile({...profile,reminderOn:$("remOn").checked,fridayReminder:$("fridayOn").checked,reminder:$("remTime").value})){reminderDismiss="";close();toast("Reminder saved.")}}}
 $("remindBtn").onclick=reminders;
 function clearSubs(){unsub.forEach(f=>f());unsub=[];clearRoomSubs()}
-function clearRoomSubs(){roomUnsub.forEach(f=>f());roomUnsub=[];roomObserved="";room=null;scores=[];lastScores=[];roomAvatars={};agreements={};previousAgreements={};agreementsReady=false}
+function clearRoomSubs(){roomUnsub.forEach(f=>f());roomUnsub=[];roomObserved="";room=null;scores=[];lastScores=[];previousV12Scores=[];roomAvatars={};agreements={};previousAgreements={};agreementsReady=false;commitments={};commitmentsReady=false}
 async function setupFirebase(){if(!configured){authResolved=true;render();return}try{
  const version="11.10.0",base="https://www.gstatic.com/firebasejs/"+version+"/";
  const [a,au,fs]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);F={...a,...au,...fs};const app=F.initializeApp(firebaseConfig);auth=F.getAuth(app);db=F.initializeFirestore(app,{localCache:F.memoryLocalCache()});
@@ -357,7 +361,8 @@ function validateEmails(a){if(a.length>20)throw new Error("A room supports 20 pe
 function makeRoomCode(){return Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>x.toString(16).padStart(2,"0")).join("").toUpperCase()}
 function requireCloud(){if(!cloudReady||!ready||!user?.emailVerified){account();return false}return true}
 function agreementPath(roomId,key,uid){return F.doc(db,"rooms",roomId,"weeks",key,"dailyAgreements",uid)}
-function scorePath(roomId,key,uid){return F.doc(db,"rooms",roomId,"weeks",key,"dailyScores",uid)}
+function scorePath(roomId,key,uid){return F.doc(db,"rooms",roomId,"weeks",key,"fairScores",uid)}
+function commitmentPath(roomId,key,uid){return F.doc(db,"rooms",roomId,"weeks",key,"weeklyCommitments",uid)}
 const agreementMap=s=>Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));
 async function submitProposal(plan,kind="Daily goals"){
  if(!signedIn()||!room||!agreementsReady)throw Error("Load your competition first.");
@@ -366,10 +371,8 @@ async function submitProposal(plan,kind="Daily goals"){
  return await F.runTransaction(db,async tx=>{
   const s=await tx.get(ref),prior=s.exists()?s.data():null;
   if(key!==week||roomId!==profile.room)throw Error("Competition changed. Try again.");
-  // An identical approved plan needs no new review: cancel a pending adjustment.
-  const proposed=prior?.approved&&sameCompetitionPlan(prior.approved.plan,plan)
-   ?{revision:prior.approved.revision,plan:prior.approved.plan,kind:prior.approved.kind}:proposal;
-  tx.set(ref,{uid,name:profile.name.slice(0,40),proposed,approved:prior?.approved??null});return !!prior?.approved;
+  if(prior?.approved)throw Error("Your workouts are already approved and locked until Sunday.");
+  tx.set(ref,{uid,name:profile.name.slice(0,40),proposed:proposal,approved:null});return false;
  });
 }
 async function approveProposal(uid,revision){
@@ -379,38 +382,65 @@ async function approveProposal(uid,revision){
  await F.runTransaction(db,async tx=>{
   const snap=await tx.get(ref),a=snap.exists()?snap.data():null;
   if(key!==week||roomId!==profile.room||!a||a.proposed.revision!==revision)throw Error("Goals have changed. Review the latest proposal.");
-  if(a.approved?.revision===revision)return;
+  if(a.approved)throw Error("This workout plan has already been approved for the week.");
   tx.update(ref,{approved:{...a.proposed,reviewer,reviewerName:profile.name.slice(0,40)}});
  });
 }
 function goalList(plan){return '<ul>'+competitionPlan(plan).map(g=>'<li><strong>'+esc(g.name)+'</strong> — '+fmt(g.target)+' '+esc(unitText(g.unit,g.target))+" / day"+(g.repsPerSet?' × '+fmt(g.repsPerSet)+' reps/set':'')+(g.minimum?' · daily min '+fmt(g.minimum):'')+'</li>').join("")+'</ul>'}
 function agreementDialog(){
  if(!writable()||!room)return;
- if(!agreementsReady){show("Daily goal agreement",'<p class="form-note">Loading agreements. If this continues, ensure the V12 Firestore rules are published.</p>',"agreement");return}
- const a=agreements[user.uid],pending=a&&a.proposed.revision!==a.approved?.revision;
+ if(!agreementsReady){show("Weekly workout approval",'<p class="form-note">Loading agreements. If this continues, publish V13 Firestore rules.</p>',"agreement");return}
+ const a=agreements[user.uid];
  const cards=Object.values(agreements).filter(x=>x.uid!==user.uid).map(x=>{
-  const wait=x.proposed.revision!==x.approved?.revision;
-  return '<div class="agreement-card"><h3>'+esc(x.name)+'</h3><p class="goal-status">'+(wait?esc(x.proposed.kind)+" • Awaiting approval":"✓ Approved by "+esc(x.approved.reviewerName))+'</p>'+goalList(x.proposed.plan)+(wait&&x.approved?'<details><summary>Currently approved targets</summary>'+goalList(x.approved.plan)+'</details>':'')+(wait?'<button class="button primary" data-approve="'+esc(x.uid)+'" data-revision="'+esc(x.proposed.revision)+'">Approve goals</button>':'')+'</div>';
+  const wait=!x.approved,plan=x.approved?.plan||x.proposed.plan;
+  return '<div class="agreement-card"><h3>'+esc(x.name)+'</h3><p class="goal-status">'+(wait?"Awaiting approval":"✓ Locked • Approved by "+esc(x.approved.reviewerName))+'</p>'+goalList(plan)+(wait?'<button class="button primary" data-approve="'+esc(x.uid)+'" data-revision="'+esc(x.proposed.revision)+'">Approve workouts for the week</button>':'')+'</div>';
  }).join("");
- show("Daily goal agreement",'<p class="form-note">Review realistic personal daily goals. Another invited member must approve each plan for the week. Approved goals set competition points; recovery adjustments need fresh approval. Workout logs are self-reported, not independently verified.</p><div class="agreement-card"><h3>Your goals</h3><p class="goal-status">'+(!a?"Not submitted":pending?"⏳ Awaiting peer approval":"✓ Approved by "+esc(a.approved.reviewerName))+'</p>'+goalList(a?.proposed.plan||current().plan)+(pending&&a.approved?'<details><summary>Currently scoring targets</summary>'+goalList(a.approved.plan)+'</details>':'')+(!a?'<button class="button primary" id="submitGoals">Submit goals for approval</button>':'')+'<button class="button outline" id="adjustGoals">'+(a?.approved?"Request goal adjustment":"Edit goals")+'</button>'+(a?.approved?'<button class="button outline" id="recoveryRequest">Recovery adjustment</button>':'')+(pending&&a.approved?'<button class="text-btn" id="cancelProposal">Cancel pending adjustment</button>':'')+'</div><p class="form-title">Competitors</p>'+(cards||'<p class="form-note">Your competitors’ submitted goals will appear here.</p>'),"agreement");
- if(!a)$("submitGoals").onclick=async()=>{try{await submitProposal(current().plan,"Daily goals");toast("Goals submitted. Ask your competitor to review.");close()}catch(e){error(e)}};
- $("adjustGoals").onclick=()=>goalEditor("Goal adjustment");
- if(a?.approved)$("recoveryRequest").onclick=()=>goalEditor("Recovery adjustment");
- if(pending&&a.approved)$("cancelProposal").onclick=async()=>{try{await submitProposal(a.approved.plan,"Goal adjustment");toast("Pending change canceled.");close()}catch(e){error(e)}};
- body.querySelectorAll("[data-approve]").forEach(b=>b.onclick=async()=>{try{b.disabled=true;await approveProposal(b.dataset.approve,b.dataset.revision);toast("Goals approved.");close()}catch(e){b.disabled=false;error(e)}});
+ show("Weekly workout approval",'<p class="form-note">Approve each competitor’s daily workout targets one time for the week. After approval, exercises and targets are locked until Sunday. Rest dates, bonus challenges and tap intervals never need approval.</p><div class="agreement-card"><h3>Your workouts</h3><p class="goal-status">'+(!a?"Not submitted":a.approved?"✓ Locked • Approved by "+esc(a.approved.reviewerName):"⏳ Awaiting peer approval")+'</p>'+goalList(a?.approved?.plan||a?.proposed?.plan||current().plan)+(!a?'<button class="button primary" id="submitGoals">Submit workouts for approval</button>':'')+(!a?.approved?'<button class="button outline" id="adjustGoals">Edit before approval</button>':'<p class="form-note">Locked through Saturday. Your next plan can be chosen Sunday.</p>')+'</div><p class="form-title">Competitors</p>'+(cards||'<p class="form-note">Competitors’ submitted workouts will appear here.</p>'),"agreement");
+ if(!a)$("submitGoals").onclick=async()=>{try{await submitProposal(current().plan,"Daily goals");toast("Workouts submitted. Ask your competitor to review.");close()}catch(e){error(e)}};
+ if(!a?.approved)$("adjustGoals").onclick=()=>goalEditor("Daily goals");
+ body.querySelectorAll("[data-approve]").forEach(b=>b.onclick=async()=>{try{b.disabled=true;await approveProposal(b.dataset.approve,b.dataset.revision);toast("Workouts approved and locked for the week.");close()}catch(e){b.disabled=false;error(e)}});
 }
 $("agreementBtn").onclick=agreementDialog;
+async function saveTrainingDays(value){
+ const n=trainingDays(value,0);if(!n)throw Error("Choose 1 to 7 workout days.");
+ const uid=user.uid,key=week,roomId=profile.room;
+ if(roomId){
+  if(!room||!commitmentsReady)throw Error("Competition frequency is still loading.");
+  const ref=commitmentPath(roomId,key,uid);
+  await F.runTransaction(db,async tx=>{
+   const s=await tx.get(ref);
+   if(key!==week||roomId!==profile.room)throw Error("Competition changed.");
+   if(s.exists()){if(s.data().days!==n)throw Error("You already set your workout frequency for this week. It unlocks on Sunday.");return}
+   tx.set(ref,{uid,days:n});
+  });
+  commitments[uid]={uid,days:n};
+ }
+ const saved=await mutateWeek(w=>{w.trainingDays=n;return w},{publish:false,key});
+ if(saved){await saveProfile({...profile,trainingDays:n});if(roomId)await applyApproved()}
+ return !!saved;
+}
+function frequencyDialog(){
+ if(!writable())return;
+ const locked=!!commitments[user.uid],n=currentFrequency();
+ if(profile.room&&(!room||!commitmentsReady)){show("Weekly workout days",'<p class="form-note">Loading your competition. Publish V13 rules if needed.</p>',"frequency");return}
+ if(locked){show("Weekly workout days",'<p class="form-title">'+n+' workout '+(n===1?"day":"days")+' per week</p><p class="form-note">Your chosen frequency is locked until Sunday for fair scoring. No peer approval is required. Move rest days whenever you need; your best '+n+' workout days count.</p><button class="button primary" id="frequencyClose">Done</button>',"frequency");$("frequencyClose").onclick=close;return}
+ show("Weekly workout days",'<form id="frequencyForm" class="stack"><label>How many days do you want to train?<select id="frequencyInput">'+[1,2,3,4,5,6,7].map(i=>'<option value="'+i+'" '+(i===n?"selected":"")+'>'+i+' workout '+(i===1?"day":"days")+' · '+(7-i)+' rest '+(7-i===1?"day":"days")+'</option>').join("")+'</select></label><p class="form-note">Choose a sustainable number of days. Your best days count toward 700 workout points, and bonus challenges are worth up to 140 more points across all seven days. '+(room?"Save once for this competition week. No peer approval is needed; dates can move freely.":"You can change this selection any time in solo mode.")+'</p><button class="button primary" id="frequencySave" type="submit">'+(room?"Set my days for this week":"Save workout days")+'</button></form>',"frequency");
+ $("frequencyForm").onsubmit=async e=>{e.preventDefault();const b=$("frequencySave");b.disabled=true;try{if(await saveTrainingDays(Number($("frequencyInput").value))){close();toast("Workout days saved.")}}catch(err){error(err);b.disabled=false}};
+}
+$("trainingDaysBtn").onclick=frequencyDialog;
 async function applyApproved(){
  const a=agreements[user?.uid],key=week,roomId=profile.room,epoch=accountEpoch;
  if(!a?.approved||!signedIn()||!room)return;
  try{
-  if(!sameCompetitionPlan(current().plan,a.approved.plan)){
+  const w=current();
+  if(!w.planLock||w.planLock.revision!==a.approved.revision||!sameCompetitionPlan(w.plan,a.approved.plan)||commitments[user.uid]&&w.trainingDays!==commitments[user.uid].days){
    const latest=await F.getDoc(agreementPath(roomId,key,user.uid));
    if(epoch!==accountEpoch||key!==week||roomId!==profile.room||!latest.exists())return;
    const approved=latest.data().approved;if(!approved)return;
    await mutateWeek(w=>{
     if(key!==week||roomId!==profile.room)throw Error("Competition changed.");
-    return sameCompetitionPlan(w.plan,approved.plan)?w:replanDailyWeek(w,restorePlan(approved.plan,w.plan),today);
+    const next=lockPlan(w,approved.plan,approved.revision,roomId,today);
+    if(commitments[user.uid])next.trainingDays=commitments[user.uid].days;return next;
    },{defaults:true,publish:false,key});
   }
   if(epoch===accountEpoch&&key===week&&roomId===profile.room)await publishScore(key,current(),roomId);
@@ -421,26 +451,28 @@ async function publishScore(key,record,roomId=profile.room){
  const uid=user.uid,epoch=accountEpoch;
  try{
   await F.runTransaction(db,async tx=>{
-   const a=await tx.get(agreementPath(roomId,key,uid)),w=await tx.get(F.doc(db,"users",uid,"days",dailyDocId(key)));
-   if(epoch!==accountEpoch||roomId!==profile.room||key!==week||!a.exists()||!w.exists())return;
-   const approved=a.data().approved,latest=w.data();
-   if(!approved||!sameCompetitionPlan(latest.plan,approved.plan))return;
-   const r=dailyWeekResult(latest);
-   tx.set(scorePath(roomId,key,uid),{uid,date:key,name:profile.name.slice(0,40),points:r.total,complete:r.complete,bonus:r.bonus,revision:approved.revision});
+   const a=await tx.get(agreementPath(roomId,key,uid)),c=await tx.get(commitmentPath(roomId,key,uid)),w=await tx.get(F.doc(db,"users",uid,"days",dailyDocId(key)));
+   if(epoch!==accountEpoch||roomId!==profile.room||key!==week||!a.exists()||!c.exists()||!w.exists())return;
+   const approved=a.data().approved,latest=w.data(),n=trainingDays(c.data().days,0);
+   if(!n||!approved||!sameCompetitionPlan(latest.plan,approved.plan))return;
+   const r=fairWeekResult(latest,n,approved.plan);
+   tx.set(scorePath(roomId,key,uid),{uid,date:key,name:profile.name.slice(0,40),points:r.total,complete:r.complete,bonus:r.bonus,revision:approved.revision,days:n});
   });
- }catch(e){error("Private progress is saved. Competition sync failed; publish the V12 rules and use Sync my score.");console.warn(e)}
+ }catch(e){error("Private progress is saved. Competition sync failed; publish the V13 rules and use Sync my score.");console.warn(e)}
 }
 async function publishAvatar(roomId=profile.room){if(!roomId||!signedIn())return;try{await F.setDoc(F.doc(db,"rooms",roomId,"avatars",user.uid),{image:validAvatar(profile.avatar)})}catch(e){error("Avatar saved to your private account; competition avatar sync requires the updated Firestore rules.");console.warn(e)}}
 async function syncWeek(roomId=profile.room){if(!roomId||!signedIn())return;const epoch=accountEpoch;await publishAvatar(roomId);if(epoch!==accountEpoch||roomId!==profile.room)return;await applyApproved()}
 function subscribeRoom(force=false){
  if(!cloudReady||!user?.emailVerified||!profile.room){clearRoomSubs();render();return}
  const roomId=profile.room,key=week,watchKey=roomId+":"+key;if(!force&&roomObserved===watchKey)return;clearRoomSubs();roomObserved=watchKey;
- const prev=shiftDay(key,-7),ref=F.doc(db,"rooms",roomId),scoreRef=w=>F.collection(db,"rooms",roomId,"weeks",w,"dailyScores"),agreementRef=w=>F.collection(db,"rooms",roomId,"weeks",w,"dailyAgreements");
- roomUnsub.push(F.onSnapshot(ref,s=>{if(roomObserved!==watchKey)return;if(!s.exists()){room=null;render();return}const first=!room;room=s.data();render();if(first)syncWeek(roomId)},e=>{if(roomObserved!==watchKey)return;room=null;scores=[];lastScores=[];roomAvatars={};agreements={};previousAgreements={};agreementsReady=false;render();error("This room is unavailable or your email is no longer invited.")}));
+ const prev=shiftDay(key,-7),ref=F.doc(db,"rooms",roomId),scoreRef=w=>F.collection(db,"rooms",roomId,"weeks",w,"fairScores"),agreementRef=w=>F.collection(db,"rooms",roomId,"weeks",w,"dailyAgreements");
+ roomUnsub.push(F.onSnapshot(ref,s=>{if(roomObserved!==watchKey)return;if(!s.exists()){room=null;render();return}const first=!room;room=s.data();render();if(first)syncWeek(roomId)},e=>{if(roomObserved!==watchKey)return;room=null;scores=[];lastScores=[];previousV12Scores=[];roomAvatars={};agreements={};previousAgreements={};agreementsReady=false;commitments={};commitmentsReady=false;render();error("This room is unavailable or your email is no longer invited.")}));
  roomUnsub.push(F.onSnapshot(F.collection(db,"rooms",roomId,"avatars"),s=>{if(roomObserved!==watchKey)return;roomAvatars=Object.fromEntries(s.docs.map(x=>[x.id,validAvatar(x.data().image)]));render()},e=>console.warn(e)));
  roomUnsub.push(F.onSnapshot(scoreRef(key),s=>{if(roomObserved!==watchKey)return;scores=s.docs.map(x=>x.data());render()},e=>console.warn(e)));
  roomUnsub.push(F.onSnapshot(scoreRef(prev),s=>{if(roomObserved!==watchKey)return;lastScores=s.docs.map(x=>x.data());render()},e=>console.warn(e)));
- roomUnsub.push(F.onSnapshot(agreementRef(key),s=>{if(roomObserved!==watchKey)return;agreements=agreementMap(s);agreementsReady=true;render();void applyApproved()},e=>{if(roomObserved!==watchKey)return;agreementsReady=false;render();error("Publish the updated V12 Firestore rules to use daily goal agreements.");console.warn(e)}));
+ roomUnsub.push(F.onSnapshot(F.collection(db,"rooms",roomId,"weeks",prev,"dailyScores"),s=>{if(roomObserved!==watchKey)return;previousV12Scores=s.docs.map(x=>x.data());render()},e=>console.warn(e)));
+ roomUnsub.push(F.onSnapshot(agreementRef(key),s=>{if(roomObserved!==watchKey)return;agreements=agreementMap(s);agreementsReady=true;render();void applyApproved()},e=>{if(roomObserved!==watchKey)return;agreementsReady=false;render();error("Publish the updated V13 Firestore rules to use daily goal agreements.");console.warn(e)}));
+ roomUnsub.push(F.onSnapshot(F.collection(db,"rooms",roomId,"weeks",key,"weeklyCommitments"),s=>{if(roomObserved!==watchKey)return;commitments=agreementMap(s);commitmentsReady=true;render();void applyApproved()},e=>{if(roomObserved!==watchKey)return;commitmentsReady=false;render();error("Publish V13 rules to set weekly workout days.");console.warn(e)}));
  roomUnsub.push(F.onSnapshot(agreementRef(prev),s=>{if(roomObserved!==watchKey)return;previousAgreements=agreementMap(s);render()},e=>console.warn(e)));
 }
 async function competitionHistory(){
@@ -451,9 +483,10 @@ async function competitionHistory(){
   const btn=$("historyMore");btn.disabled=true;$("historyMessage").textContent="Loading results…";
   try{
    const batch=await Promise.all(Array.from({length:12},(_,i)=>shiftDay(key,-7*(count+i+1))).map(async k=>{
-    const [ss,aa]=await Promise.all([F.getDocs(F.collection(db,"rooms",roomId,"weeks",k,"dailyScores")),F.getDocs(F.collection(db,"rooms",roomId,"weeks",k,"dailyAgreements"))]);
-    let rows=eligibleScores(ss.docs.map(x=>x.data()),agreementMap(aa),k),legacy=false;
-    if(!rows.length){const [oldS,oldA]=await Promise.all([F.getDocs(F.collection(db,"rooms",roomId,"weeks",k,"agreedScores")),F.getDocs(F.collection(db,"rooms",roomId,"weeks",k,"agreements"))]);rows=eligibleScores(oldS.docs.map(x=>x.data()),agreementMap(oldA),k);legacy=true}
+    const [ss,aa]=await Promise.all([F.getDocs(F.collection(db,"rooms",roomId,"weeks",k,"fairScores")),F.getDocs(F.collection(db,"rooms",roomId,"weeks",k,"dailyAgreements"))]);
+    let rows=eligibleScores(ss.docs.map(x=>x.data()),agreementMap(aa),k),legacy="";
+    if(!rows.length){const old=await F.getDocs(F.collection(db,"rooms",roomId,"weeks",k,"dailyScores"));rows=eligibleScores(old.docs.map(x=>x.data()),agreementMap(aa),k);legacy="V12"}
+    if(!rows.length){const [oldS,oldA]=await Promise.all([F.getDocs(F.collection(db,"rooms",roomId,"weeks",k,"agreedScores")),F.getDocs(F.collection(db,"rooms",roomId,"weeks",k,"agreements"))]);rows=eligibleScores(oldS.docs.map(x=>x.data()),agreementMap(oldA),k);legacy="V11"}
     if(!rows.length)return null;
     const result=competitionResult(rows),own=rows.find(x=>x.uid===uid),won=result.winners.some(x=>x.uid===uid);
     return {key:k,result,own,legacy,outcome:!own||!result.winners.length?"No contest":won?(result.winners.length>1?"Tie":"Win"):"Loss"};
@@ -461,8 +494,8 @@ async function competitionHistory(){
    if(epoch!==accountEpoch||roomId!==profile.room||activeDialog!=="history"||!btn.isConnected)return;
    count+=12;history.push(...batch.filter(Boolean));
    const stats=["Win","Loss","Tie"].map(x=>history.filter(h=>h.outcome===x).length);
-   $("historyResults").innerHTML='<div class="history-summary">'+stats.map((n,i)=>'<div><strong>'+n+'</strong><small>'+["Wins","Losses","Ties"][i]+'</small></div>').join("")+'</div><table class="detail-table">'+history.map(h=>'<tr><td>'+formatDay(h.key)+' – '+formatDay(shiftDay(h.key,6))+(h.legacy?' (V11)':'')+'<br><small>'+esc(h.result.winners.map(x=>x.name).join(" & ")||"No contest")+'</small></td><td>'+esc(h.outcome)+(h.own?' · '+h.own.points+' pts':'')+'</td></tr>').join("")+'</table>';
-   $("historyMessage").textContent=history.length?"Showing approved scores from the last "+count+" completed weeks. Ties are shared.":"No approved competition results in the last "+count+" weeks. Earlier V11 scores remain stored.";
+   $("historyResults").innerHTML='<div class="history-summary">'+stats.map((n,i)=>'<div><strong>'+n+'</strong><small>'+["Wins","Losses","Ties"][i]+'</small></div>').join("")+'</div><table class="detail-table">'+history.map(h=>'<tr><td>'+formatDay(h.key)+' – '+formatDay(shiftDay(h.key,6))+(h.legacy?' ('+h.legacy+')':'')+'<br><small>'+esc(h.result.winners.map(x=>x.name).join(" & ")||"No contest")+'</small></td><td>'+esc(h.outcome)+(h.own?' · '+h.own.points+' pts':'')+'</td></tr>').join("")+'</table>';
+   $("historyMessage").textContent=history.length?"Showing approved scores from the last "+count+" completed weeks. Ties are shared.":"No approved competition results in the last "+count+" weeks. Earlier scores remain stored.";
   }catch(e){if(activeDialog==="history"&&btn.isConnected)$("historyMessage").textContent="Could not load results. Check connection or Firebase rules."}
   finally{if(btn.isConnected)btn.disabled=false}
  }
@@ -474,7 +507,7 @@ function roomDialog(){if(!requireCloud())return;
  $("joinRoomForm").onsubmit=async e=>{e.preventDefault();const code=$("joinCode").value.trim().toUpperCase();if(!/^[0-9A-F]{16}$/.test(code))return toast("Enter the complete room code.");try{const snap=await F.getDoc(F.doc(db,"rooms",code));if(!snap.exists())return toast("Room not found.");if(await saveProfile({...profile,room:code})){subscribeRoom(true);close();toast("Joined competition.")}}catch(e){toast("Room unavailable. Ask the owner to invite your verified email.")}};
  if($("clearRoom"))$("clearRoom").onclick=async()=>{if(await saveProfile({...profile,room:""})){clearRoomSubs();render();roomDialog()}};
  return}
- const isOwner=room.owner===user.uid,prev=competitionResult(eligibleScores(lastScores,previousAgreements,shiftDay(week,-7))),winners=prev.winners;
+ const isOwner=room.owner===user.uid,prev=previousCompetitionResult(),winners=prev.winners;
  show("Competition & results",'<p class="form-title">'+esc(room.challenge)+'</p><label>Room code<input readonly value="'+esc(profile.room)+'"></label><button id="copyCode" class="button outline">Copy room code</button><p class="form-note">Invited accounts: '+room.emails.length+' / 20. Send the code privately to invited email addresses. No public directory. The host determines the challenge name; everyone uses their own goals.</p>'+ (isOwner?'<form id="roomUpdate" class="stack"><label>Competition name<input id="roomChallenge" maxlength="60" required value="'+esc(room.challenge)+'"></label><label>Invited emails (one per line)<textarea id="roomEmails" rows="3">'+esc(room.emails.filter(x=>x!==user.email.toLowerCase()).join("\n"))+'</textarea></label><button class="button primary" type="submit">Save invitations & challenge</button></form>':'<p class="subtle">Only the room owner can edit invitations.</p>')+'<p class="form-note"><strong>Last week:</strong> '+(winners.length?esc(winners.map(x=>x.name).join(" & "))+" • "+fmt(winners[0].points)+" points": "No winner recorded yet.")+'</p><button id="roomAgreement" class="button primary">Review goal agreements</button><button id="roomHistory" class="button outline">Victory history</button><button id="syncScore" class="button outline">Sync my score</button><button id="leaveRoom" class="button danger">Leave this room on my account</button><p class="form-note">Historical shared scores remain in the room. Remove an email from invitations to revoke future access.</p>',"room");
  $("copyCode").onclick=async()=>{try{await navigator.clipboard.writeText(profile.room);toast("Room code copied.")}catch{toast("Select the code field and copy it manually.")}};
  if(isOwner)$("roomUpdate").onsubmit=async e=>{e.preventDefault();try{const emails=[...new Set([user.email.toLowerCase(),...normalizeEmails($("roomEmails").value)])];validateEmails(emails);const challenge=$("roomChallenge").value.trim();if(!challenge)return toast("Enter a challenge name.");await F.updateDoc(F.doc(db,"rooms",profile.room),{emails,challenge});close();toast("Competition updated.")}catch(e){error(e)}};
