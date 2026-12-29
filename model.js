@@ -337,3 +337,29 @@ export function lockPlan(w,plan,revision,room,date){
  const next=sameCompetitionPlan(w.plan,plan)?w:replanDailyWeek(w,restorePlan(plan,w.plan),date);
  next.planLock={revision,room};return next;
 }
+
+// V14 presentation rewards only: no new XP, score, or workout scoring behavior.
+export const RANK_TIERS=[
+ {at:1,name:"Rookie",tone:"rookie"},{at:5,name:"Challenger",tone:"challenger"},{at:10,name:"Warrior",tone:"warrior"},{at:20,name:"Champion",tone:"champion"},{at:35,name:"Elite",tone:"elite"},{at:50,name:"Master",tone:"master"},{at:75,name:"Legend",tone:"legend"},{at:100,name:"Immortal",tone:"immortal"}
+];
+export const rankFor=level=>[...RANK_TIERS].reverse().find(x=>level>=x.at)||RANK_TIERS[0];
+export const COSMETIC_ITEMS={
+ frame:[{id:"classic",name:"Classic",at:0},{id:"jade",name:"Jade halo",at:1},{id:"prism",name:"Prism",at:7},{id:"solstice",name:"Solstice gold",at:21}],
+ backdrop:[{id:"plain",name:"Original",at:0},{id:"aurora",name:"Aurora",at:3},{id:"nebula",name:"Nebula",at:10},{id:"solar",name:"Solar dawn",at:30}],
+ badge:[{id:"none",name:"No badge",at:0},{id:"bolt",name:"Spark",at:5},{id:"laurel",name:"Laurel",at:14},{id:"star",name:"Nova",at:40}]
+};
+export function validCosmetics(raw,count=0){return Object.fromEntries(Object.entries(COSMETIC_ITEMS).map(([key,items])=>[key,items.find(x=>x.id===raw?.[key]&&count>=x.at)?.id||items[0].id]))}
+export const cosmeticUnlocks=count=>Object.entries(COSMETIC_ITEMS).flatMap(([category,items])=>items.filter(x=>x.at>0&&count>=x.at).map(x=>({...x,category})));
+export function nextCosmetic(count){return Object.entries(COSMETIC_ITEMS).flatMap(([category,items])=>items.filter(x=>x.at>count).map(x=>({...x,category}))).sort((a,b)=>a.at-b.at)[0]||null}
+export function chestCount(records){
+ return Object.values(records).reduce((n,w)=>n+weekDays(w.week).filter(d=>w.chests?.[d]===true).length,0);
+}
+export function availableChests(records,today){
+ return Object.values(records).flatMap(w=>weekDays(w.week).filter(d=>d<=today&&dailyResult(w,d).complete&&w.chests?.[d]!==true)).sort().reverse();
+}
+export function claimDailyChest(w,date,today){
+ if(!weekDays(w.week).includes(date)||date>today)throw Error("Choose a completed day.");
+ if(w.chests?.[date]===true)throw Error("This daily chest has already been collected.");
+ if(!dailyResult(w,date).complete)throw Error("Complete your daily workout goals to unlock this chest.");
+ w.chests??={};w.chests[date]=true;return w;
+}

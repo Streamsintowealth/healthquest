@@ -1,5 +1,6 @@
 import {firebaseConfig} from "./firebase-config.js";
-import {TZ,clone,id,dateKey,shiftDay,weekStart,weekDays,formatDay,defaultProfile,defaultPlan,makeDay,result,hasActivity,streak,xp,levelFor,normalizeStep,summarizeRows,weeklyDocId,sameGoal,normalizeWeeklyGoal,weeklyPlan,dayAmount,weeklyAmount,weeklyResult,makeWeek,replanWeek,remainingDays,weeklyXP,weeklyStreak,splitRecords,competitionPlan,sameCompetitionPlan,restorePlan,changeWorkout,undoWorkout,eligibleScores,competitionResult,personalBests,dailyDocId,DAILY_MAX,WEEK_MAX,BONUS_IDS,normalizeDailyGoal,dailyPlan,dayEntry,dailyAmount,dailyResult,dailyWeekResult,makeDailyWeek,splitDailyRecords,replanDailyWeek,changeDailyWorkout,undoDailyWorkout,toggleDailyBonus,dailyLifetime,dailyStreak,dailyBests,trainingDays,fairWeekResult,lockPlan} from "./model.js?v=13";
+import {TZ,clone,id,dateKey,shiftDay,weekStart,weekDays,formatDay,defaultProfile,defaultPlan,makeDay,result,hasActivity,streak,xp,levelFor,normalizeStep,summarizeRows,weeklyDocId,sameGoal,normalizeWeeklyGoal,weeklyPlan,dayAmount,weeklyAmount,weeklyResult,makeWeek,replanWeek,remainingDays,weeklyXP,weeklyStreak,splitRecords,competitionPlan,sameCompetitionPlan,restorePlan,changeWorkout,undoWorkout,eligibleScores,competitionResult,personalBests,dailyDocId,DAILY_MAX,WEEK_MAX,BONUS_IDS,normalizeDailyGoal,dailyPlan,dayEntry,dailyAmount,dailyResult,dailyWeekResult,makeDailyWeek,splitDailyRecords,replanDailyWeek,changeDailyWorkout,undoDailyWorkout,toggleDailyBonus,dailyLifetime,dailyStreak,dailyBests,trainingDays,fairWeekResult,lockPlan,RANK_TIERS,rankFor,COSMETIC_ITEMS,validCosmetics,cosmeticUnlocks,nextCosmetic,chestCount,availableChests,claimDailyChest} from "./model.js?v=14";
+import {unlockGameAudio,playGameSound} from "./game.js?v=14";
 import {avatarChoices,defaultAvatarPrefs,validPrefs,validAvatar,drawAvatar,photoAvatar} from "./avatar.js?v=2";
 
 const $=id=>document.getElementById(id);
@@ -10,12 +11,19 @@ const configured=!!(firebaseConfig.apiKey&&firebaseConfig.projectId&&firebaseCon
 try{localStorage.removeItem("healthquest-v1");localStorage.removeItem("hq_usda_key")}catch{}
 let profile=defaultProfile(),days={},oldWeeks={},weeks={},today=dateKey(),week=weekStart(today),loggingDate=today,auth=null,db=null,F=null,user=null,ready=false,room=null,scores=[],lastScores=[],previousV12Scores=[],roomAvatars={},agreements={},previousAgreements={},agreementsReady=false,commitments={},commitmentsReady=false,unsub=[],roomUnsub=[],roomObserved="",cloudReady=false,authResolved=false;
 let accountEpoch=0;
+let previousReady={fair:false,legacy:false,agreements:false},victoryTimer,victoryShowing=null;
+const seenVictories=new Set();
 let toastTimer,reminderDismiss="",lastReminder="",activeDialog="";
 const dialog=$("modal"),body=$("modalBody");
 function toast(s){$("toast").textContent=s;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,3600)}
-let rewardTimer,recentReward=null;
+let rewardTimer,floatTimer,recentReward=null;
+const gameSound=()=>profile.gameSound!==false;
+const pulse=(el,cls)=>{if(!el)return;el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls)};
+const play=kind=>playGameSound(kind,signedIn()&&gameSound());
+const gesture=()=>{if(signedIn()&&gameSound())unlockGameAudio()};
+document.addEventListener("pointerdown",gesture,{passive:true});document.addEventListener("keydown",gesture);
 function clearReward(){
- clearTimeout(rewardTimer);recentReward=null;
+ clearTimeout(rewardTimer);clearTimeout(floatTimer);recentReward=null;$("xpFloat").hidden=true;
  $("gameFeedback").hidden=true;
  $("gameFeedbackTitle").textContent="";$("gameFeedbackDetail").textContent="";
 }
@@ -25,17 +33,20 @@ function rewardFeedback(before,after,xpBefore,goalComplete=false,bonusClaim=fals
  const questComplete=!before.complete&&after.complete,levelUp=newLevel>oldLevel;
  if(!delta&&!goalComplete&&!questComplete&&!bonusClaim)return;
  const now=Date.now(),recent=recentReward&&now-recentReward.at<1250&&recentReward.delta>0&&delta>=0?recentReward:null;
- const accumulated=(recent?.delta||0)+delta;
- const level=Math.max(levelUp?newLevel:0,recent?.level||0);
+ const accumulated=(recent?.delta||0)+delta,level=Math.max(levelUp?newLevel:0,recent?.level||0);
  const quest=questComplete||!!recent?.quest,bonus=bonusClaim||!!recent?.bonus,goal=goalComplete||!!recent?.goal;
+ const combo=goalComplete&&after.done>before.done&&after.done>=2?after.done:0;
  recentReward={at:now,delta:accumulated,level,quest,bonus,goal};
- const title=level?"LEVEL UP • "+level:quest?"Daily quest complete!":bonus?"Bonus claimed!":goal?"Workout complete!":delta<0?"Progress adjusted":"XP earned";
+ const title=level?"LEVEL UP • "+level+" "+rankFor(level).name.toUpperCase():quest?"Daily quest complete!":combo?"COMBO ×"+combo:bonus?"Bonus claimed!":goal?"Workout complete!":delta<0?"Progress adjusted":"XP earned";
  const amount=accumulated>0?"+"+fmt(accumulated)+" XP":accumulated<0?"−"+fmt(-accumulated)+" XP":"Progress saved";
- const detail=amount+(level&&quest?" · Daily quest complete":level&&bonus?" · Bonus claimed":"");
- const box=$("gameFeedback");
- $("gameFeedbackTitle").textContent=title;$("gameFeedbackDetail").textContent=detail;
- box.className="game-feedback"+(level||quest||bonus?" major":goal?" complete":delta<0?" adjust":"");
- box.hidden=false;
+ const detail=amount+(level&&quest?" · Daily quest complete":level&&bonus?" · Bonus claimed":combo&&(level||quest)?" · Combo ×"+combo:combo?" · "+combo+" goals complete":"");
+ const box=$("gameFeedback");$("gameFeedbackTitle").textContent=title;$("gameFeedbackDetail").textContent=detail;
+ box.className="game-feedback"+(level||quest||bonus?" major":goal?" complete":delta<0?" adjust":"");box.hidden=false;pulse(box,"replay");
+ if(delta>0){
+  const f=$("xpFloat");f.textContent="+"+fmt(delta)+" XP";f.className="xp-float"+(levelUp||questComplete||bonusClaim?" special":"");f.hidden=false;pulse(f,"fly");
+  clearTimeout(floatTimer);floatTimer=setTimeout(()=>f.hidden=true,1150);pulse($("healthTrack"),"reward-pulse");pulse($("levelNumber")?.parentElement,"reward-pulse");
+ }
+ if(delta>=0)play(levelUp?"level":questComplete?"quest":combo?"combo":bonusClaim?"bonus":goalComplete?"goal":"xp");
  clearTimeout(rewardTimer);rewardTimer=setTimeout(clearReward,level||quest||bonus?3600:2000);
 }
 // Render a small, capped workout progress meter without modifying stored progress.
@@ -52,6 +63,9 @@ $("closeModal").onclick=close;dialog.addEventListener("close",()=>{if(!dialog.op
 const current=()=>weeks[week]||makeDailyWeek(profile,week,today,oldWeeks,days);
 const allWeeks=()=>({...weeks,[week]:current()});
 const lifetime=()=>dailyLifetime(allWeeks(),oldWeeks,days);
+const myCosmetics=()=>validCosmetics(profile.cosmetics,chestCount(allWeeks()));
+const cosmeticAttrs=c=>' data-frame="'+esc(c.frame)+'" data-backdrop="'+esc(c.backdrop)+'" data-badge="'+esc(c.badge)+'"';
+function setCosmetic(el,c){if(!el)return;el.classList.add("cosmetic-avatar");el.setAttribute("data-frame",c.frame);el.setAttribute("data-backdrop",c.backdrop);el.setAttribute("data-badge",c.badge)}
 const currentFrequency=(w=current())=>trainingDays(commitments[user?.uid]?.days??w.trainingDays??profile.trainingDays);
 const approvedPlan=()=>agreements[user?.uid]?.approved?.plan||null;
 function signedIn(){return !!(user?.emailVerified&&cloudReady&&ready)}
@@ -108,7 +122,7 @@ function previousCompetitionResult(){
  return competitionResult(fair.length?fair:eligibleScores(previousV12Scores,previousAgreements,key));
 }
 function render(){const visible=signedIn();
- $("publicLanding").hidden=visible;$("memberHero").hidden=!visible;$("memberFooter").hidden=!visible;$("signInGate").hidden=visible;$("heroMain").hidden=!visible;$("dashboard").hidden=!visible;$("achievements").hidden=!visible;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;$("memberNav").hidden=!visible;$("myAvatarBtn").hidden=!visible;$("partnerDaily").hidden=!visible||!room;
+ $("publicLanding").hidden=visible;$("memberHero").hidden=!visible;$("memberFooter").hidden=!visible;$("signInGate").hidden=visible;$("heroMain").hidden=!visible;$("dashboard").hidden=!visible;$("achievements").hidden=!visible;$("rewardsStrip").hidden=!visible;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;$("memberNav").hidden=!visible;$("myAvatarBtn").hidden=!visible;$("partnerDaily").hidden=!visible||!room;
  $("syncBadge").textContent=visible?"Cloud account":!configured?"Setup needed":!authResolved?"Connecting…":user&&!user.emailVerified?"Verify email":user?"Loading account":"Sign-in required";
  $("accountBtn").textContent=user?(user.emailVerified?"Account":"Verify email"):"Sign in";
  $("heroTitle").textContent=visible?"Your daily quest":"Health Quest";
@@ -123,11 +137,11 @@ function render(){const visible=signedIn();
  const rest=w.dayStates?.[loggingDate]==="rest",remaining=remainingDays(w,today).length,selected=dayEntry(w,loggingDate),sc=dailyResult(w,loggingDate);
  $("todayDate").textContent=formatDay(today,{weekday:"long",month:"short",day:"numeric"})+" · Resets at midnight";
  $("greeting").textContent=profile.name==="You"?"Small steps. Stronger together.":"Good to see you, "+profile.name+".";
- $("myName").textContent=profile.name;$("myAvatarBtn").innerHTML=avatarMarkup(profile.avatar,profile.name);$("healthNumber").innerHTML=fmt(r.base)+"<span>%</span>";
- $("bonusLabel").textContent="+"+r.bonus+" bonus";$("bonusLabel").hidden=!r.bonus;$("healthFill").style.width=r.base+"%";$("healthTrack").setAttribute("aria-valuenow",r.base);
+ $("myName").textContent=profile.name;$("myAvatarBtn").innerHTML=avatarMarkup(profile.avatar,profile.name);setCosmetic($("myAvatarBtn"),myCosmetics());$("healthNumber").innerHTML=fmt(r.base)+"<span>%</span>";
+ $("bonusLabel").textContent="+"+r.bonus+" bonus";$("bonusLabel").hidden=!r.bonus;$("healthFill").style.width=r.base+"%";$("healthTrack").setAttribute("aria-valuenow",r.base);$("healthTrack").setAttribute("data-stage",r.complete?"complete":r.base>=60?"strong":r.base>=25?"building":"start");
  $("healthCaption").textContent=r.complete?(r.bonus?"Daily quest + bonus complete!":"Daily quest complete!"):(r.done+" of "+dayEntry(w,today).plan.length+" daily goals complete");
  $("memberHero").classList.toggle("quest-complete",r.complete);
- $("levelNumber").textContent=level;$("xpLabel").textContent=fmt(r.total)+"/120 XP";$("xpFill").style.width=(r.total/DAILY_MAX*100)+"%";$("xpNext").textContent=fmt(allxp)+" lifetime XP · "+fmt(100-allxp%100)+" to level "+(level+1);
+ $("levelNumber").textContent=level;const rank=rankFor(level);$("rankTitle").textContent=rank.name;$("rankTitle").setAttribute("data-tone",rank.tone);$("xpLabel").textContent=fmt(r.total)+"/120 XP";$("xpFill").style.width=(r.total/DAILY_MAX*100)+"%";$("xpNext").textContent=fmt(allxp)+" lifetime XP · "+fmt(100-allxp%100)+" to level "+(level+1);
  $("editGoals").textContent=w.planLock||approvedPlan()?"Locked 🔒":"Edit";
  $("logDateLabel").textContent=(loggingDate===today?"Logging today":formatDay(loggingDate,{weekday:"long",month:"short",day:"numeric"}))+(rest?" • Rest day":"");
  $("workoutList").innerHTML=selected.plan.map(g=>{
@@ -157,16 +171,16 @@ function render(){const visible=signedIn();
  if(awaiting)$("agreementBtn").textContent+=" • "+awaiting+" to review";
  $("partnerName").textContent=p?.name||"Your teammate";$("partnerAvatar").innerHTML=avatarMarkup(p?roomAvatars[p.uid]:"",p?.name||"?");$("partnerNumber").innerHTML=pr?fmt(pr.points)+"<span> pts</span>":"—";$("partnerFill").style.width=Math.min(100,pr?pr.points/WEEK_MAX*100:0)+"%";$("partnerCaption").textContent=pr?(pr.complete?"Weekly goal complete":"Working toward weekly goals"):"Waiting for an approved score";
  if(room){
-  const ranking=rows.map((row,i)=>'<div class="rank '+(i===0&&row.total>0?'lead':'')+'"><span>'+(i===0&&row.total>0?"♛":i+1)+'</span><div class="rank-avatar">'+avatarMarkup(row.uid===user.uid?profile.avatar:roomAvatars[row.uid],row.name)+'</div><span class="rank-name">'+esc(row.name)+(row.uid===user.uid?" (you)":"")+'</span><strong>'+fmt(row.total)+' pts</strong></div>').join("");
-  $("rankList").innerHTML=ranking+(!rows.some(x=>x.uid===user.uid)?'<div class="rank"><span>•</span><div class="rank-avatar">'+avatarMarkup(profile.avatar,profile.name)+'</div><span class="rank-name">'+esc(profile.name)+' (you)</span><strong class="goal-status">'+(a?.approved&&!committed?"Set days":a?.approved?"Syncing":"Pending")+'</strong></div>':"");$("competitionAction").textContent="Competition & results";
- }else{$("rankList").innerHTML='<div class="rank"><span>•</span><div class="rank-avatar">'+avatarMarkup(profile.avatar,profile.name)+'</div><span class="rank-name">'+esc(profile.name)+'</span><strong>'+fmt(wr.total)+' pts</strong></div>';$("competitionAction").textContent="Invite a competitor"}
+  const ranking=rows.map((row,i)=>'<div class="rank '+(i===0&&row.total>0?'lead':'')+'"><span>'+(i===0&&row.total>0?"♛":i+1)+'</span><div class="rank-avatar'+(row.uid===user.uid?' cosmetic-avatar':'')+'"'+(row.uid===user.uid?cosmeticAttrs(myCosmetics()):'')+'>'+avatarMarkup(row.uid===user.uid?profile.avatar:roomAvatars[row.uid],row.name)+'</div><span class="rank-name">'+esc(row.name)+(row.uid===user.uid?" (you)":"")+'</span><strong>'+fmt(row.total)+' pts</strong></div>').join("");
+  $("rankList").innerHTML=ranking+(!rows.some(x=>x.uid===user.uid)?'<div class="rank"><span>•</span><div class="rank-avatar cosmetic-avatar"'+cosmeticAttrs(myCosmetics())+'>'+avatarMarkup(profile.avatar,profile.name)+'</div><span class="rank-name">'+esc(profile.name)+' (you)</span><strong class="goal-status">'+(a?.approved&&!committed?"Set days":a?.approved?"Syncing":"Pending")+'</strong></div>':"");$("competitionAction").textContent="Competition & results";
+ }else{$("rankList").innerHTML='<div class="rank"><span>•</span><div class="rank-avatar cosmetic-avatar"'+cosmeticAttrs(myCosmetics())+'>'+avatarMarkup(profile.avatar,profile.name)+'</div><span class="rank-name">'+esc(profile.name)+'</span><strong>'+fmt(wr.total)+' pts</strong></div>';$("competitionAction").textContent="Invite a competitor"}
  const prev=previousCompetitionResult(),winners=prev.winners;
- $("championLabel").hidden=!room||!winners.length;$("championLabel").textContent=winners.length?"🏆 Last week: "+(winners.length>1?"Shared victory • ":"")+winners.map(x=>x.name).join(" & "):"";
+ $("championLabel").hidden=!room||!winners.length;$("championLabel").textContent=winners.length?"🏆 Last week: "+(winners.length>1?"Shared victory • ":"")+winners.map(x=>x.name).join(" & ")+" ›":"";
  $("streak").textContent=s+" "+(s===1?"day":"days");
  const completed=Object.values(records).flatMap(x=>weekDays(x.week).filter(d=>d<=today).map(d=>dailyResult(x,d))).filter(x=>x.complete).length,next=[1,7,30,100,365].find(n=>n>completed);
  $("milestone").textContent=next===1?"First day":next?next+" successful days":"365-day champion";$("milestoneSub").textContent=next?completed+" / "+next+" days complete":"Milestone achieved";$("milestoneFill").style.width=(next?Math.round(100*completed/next):100)+"%";
  $("bonusStatus").textContent=sc.bonus?"+"+sc.bonus+" / 20 XP":"+20 XP available";$("bonusHint").textContent=sc.bonus===20?"Daily bonus complete":loggingDate===today?"Choose bonus challenges":"Edit "+formatDay(loggingDate,{weekday:"short"})+" challenges";$("bonusBtn").classList.toggle("reward-ready",sc.bonus<20);$("bonusBtn").classList.toggle("reward-earned",sc.bonus===20);
- checkReminder();
+ renderGameRewards();maybeVictory();checkReminder();
 }
 function dayDialog(date){
  if(!writable()||!weekDays(week).includes(date))return;
@@ -284,13 +298,13 @@ $("editGoals").onclick=goalEditor;
 function settings(){if(!writable())return;show("Your settings",'<form id="settingsForm" class="stack"><label>Display name<input id="displayName" required maxlength="40" value="'+esc(profile.name)+'"></label><label>Fitness level<select id="fitnessLevel">'+["Returning","Beginner","Intermediate","Advanced","Custom"].map(x=>'<option '+(profile.level===x?'selected':'')+'>'+x+'</option>').join("")+'</select></label><p class="form-note">Level is descriptive. Customize your own goals rather than forcing a fixed number of repetitions.</p><label>Custom daily bonus activity<input id="bonusActivity" maxlength="80" required value="'+esc(profile.bonus)+'"></label><p class="form-note">Choose recovery, mobility or another comfortable planned activity. Extra reps beyond a goal never increase points.</p><button id="editPlanSettings" type="button" class="button outline">Edit daily goals</button><button id="editAvatarSettings" type="button" class="button outline">Customize avatar</button><button type="submit" class="button primary">Save settings</button></form>',"settings");
  $("editPlanSettings").onclick=goalEditor;$("editAvatarSettings").onclick=avatarEditor;$("settingsForm").onsubmit=async e=>{e.preventDefault();const d=current(),next={...profile,name:$("displayName").value.trim(),level:$("fitnessLevel").value,bonus:$("bonusActivity").value.trim()};if(!next.name||!next.bonus)return toast("Enter a name and bonus activity.");if(await saveProfile(next)){if(room)await publishScore(week,current());close();toast("Settings saved.")}}}
 function avatarEditor(){if(!writable())return;let prefs=validPrefs(profile.avatarPrefs),image=validAvatar(profile.avatar);
- show("Create your avatar",'<div class="avatar-builder"><div class="avatar-frame avatar-preview" id="avatarPreview">'+avatarMarkup(image,profile.name)+'</div><div><p class="form-title">Your look, your style</p><p class="form-note">Create a portrait or use a photo. Your avatar is saved to your account and visible in your private competition.</p></div></div><div class="form-grid">'+Object.entries(avatarChoices).map(([key,options])=>'<label>'+esc(({skin:"Skin tone",hair:"Hairstyle",hairColor:"Hair color",top:"Shirt",backdrop:"Background",facialHair:"Facial hair",accessory:"Accessory"})[key])+'<select data-avatar="'+key+'">'+options.map(([label,value])=>'<option value="'+esc(value)+'" '+(prefs[key]===value?"selected":"")+'>'+esc(label)+'</option>').join("")+'</select></label>').join("")+'</div><button id="buildAvatar" type="button" class="button outline">Create portrait from choices</button><label>Or upload your own photo<input id="avatarUpload" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></label><p class="form-note">Photos are cropped to a small square. No original full-size image is uploaded.</p><button id="useInitials" type="button" class="text-btn">Use initials instead</button><button id="saveAvatar" class="button primary">Save avatar</button>',"avatar");
+ show("Create your avatar",'<div class="avatar-builder"><div class="avatar-frame avatar-preview cosmetic-avatar"'+cosmeticAttrs(myCosmetics())+' id="avatarPreview">'+avatarMarkup(image,profile.name)+'</div><div><p class="form-title">Your look, your style</p><p class="form-note">Create a portrait or use a photo. Your avatar is saved to your account and visible in your private competition.</p></div></div><div class="form-grid">'+Object.entries(avatarChoices).map(([key,options])=>'<label>'+esc(({skin:"Skin tone",hair:"Hairstyle",hairColor:"Hair color",top:"Shirt",backdrop:"Background",facialHair:"Facial hair",accessory:"Accessory"})[key])+'<select data-avatar="'+key+'">'+options.map(([label,value])=>'<option value="'+esc(value)+'" '+(prefs[key]===value?"selected":"")+'>'+esc(label)+'</option>').join("")+'</select></label>').join("")+'</div><button id="buildAvatar" type="button" class="button outline">Create portrait from choices</button><label>Or upload your own photo<input id="avatarUpload" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></label><p class="form-note">Photos are cropped to a small square. No original full-size image is uploaded.</p><button id="useInitials" type="button" class="text-btn">Use initials instead</button><button id="saveAvatar" class="button primary">Save avatar</button><button id="openLocker" class="button outline">Rewards & outfit locker</button>',"avatar");
  const preview=()=>{$("avatarPreview").innerHTML=avatarMarkup(image,profile.name)};
  const create=()=>{try{image=drawAvatar(prefs);preview()}catch(e){toast(e.message)}};
  body.querySelectorAll("[data-avatar]").forEach(el=>el.onchange=()=>{prefs[el.dataset.avatar]=el.value;create()});
  $("buildAvatar").onclick=create;$("useInitials").onclick=()=>{image="";preview()};
  $("avatarUpload").onchange=async e=>{const input=e.target,epoch=accountEpoch;try{const next=await photoAvatar(input.files[0]);if(activeDialog==="avatar"&&input.isConnected&&epoch===accountEpoch){image=next;preview()}}catch(e){toast(e.message)}};
- $("saveAvatar").onclick=async()=>{if(await saveProfile({...profile,avatar:image,avatarPrefs:prefs})){close();toast("Avatar saved.")}};if(!image)create();
+ $("openLocker").onclick=()=>rewardsDialog();$("saveAvatar").onclick=async()=>{if(await saveProfile({...profile,avatar:image,avatarPrefs:prefs})){close();toast("Avatar saved.")}};if(!image)create();
 }
 $("progressNav").onclick=()=>{$("streakBtn").click()};$("myAvatarBtn").onclick=avatarEditor;$("avatarEditText").onclick=avatarEditor;
 $("settingsBtn").onclick=settings;
@@ -320,13 +334,13 @@ function reminders(){if(!writable())return;show("Reminders",'<form id="reminderF
  $("reminderForm").onsubmit=async e=>{e.preventDefault();if(await saveProfile({...profile,reminderOn:$("remOn").checked,fridayReminder:$("fridayOn").checked,reminder:$("remTime").value})){reminderDismiss="";close();toast("Reminder saved.")}}}
 $("remindBtn").onclick=reminders;
 function clearSubs(){unsub.forEach(f=>f());unsub=[];clearRoomSubs()}
-function clearRoomSubs(){roomUnsub.forEach(f=>f());roomUnsub=[];roomObserved="";room=null;scores=[];lastScores=[];previousV12Scores=[];roomAvatars={};agreements={};previousAgreements={};agreementsReady=false;commitments={};commitmentsReady=false}
+function clearRoomSubs(){clearTimeout(victoryTimer);victoryTimer=null;previousReady={fair:false,legacy:false,agreements:false};roomUnsub.forEach(f=>f());roomUnsub=[];roomObserved="";room=null;scores=[];lastScores=[];previousV12Scores=[];roomAvatars={};agreements={};previousAgreements={};agreementsReady=false;commitments={};commitmentsReady=false}
 async function setupFirebase(){if(!configured){authResolved=true;render();return}try{
  const version="11.10.0",base="https://www.gstatic.com/firebasejs/"+version+"/";
  const [a,au,fs]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);F={...a,...au,...fs};const app=F.initializeApp(firebaseConfig);auth=F.getAuth(app);db=F.initializeFirestore(app,{localCache:F.memoryLocalCache()});
  F.onAuthStateChanged(auth,async u=>{user=u;authResolved=true;await attachUser(u);if(!u&&new URLSearchParams(location.search).has("signin")){const status=new URLSearchParams(location.search).get("signin");history.replaceState(null,"",location.pathname+location.hash);account(status==="verified"?"Email verified! Please sign in.":status==="reset"?"Password updated. Sign in with your new password.":"Sign in to your account.")}});
  }catch(e){error("Firebase connection could not start. Check your web app configuration and network. Sign-in is required.");console.warn(e)}}
-async function attachUser(u){const epoch=++accountEpoch;clearSubs();cloudReady=false;ready=false;writeChain=Promise.resolve();weeks={};oldWeeks={};loggingDate=today;
+async function attachUser(u){const epoch=++accountEpoch;clearSubs();if($("victoryDialog").open)$("victoryDialog").close();victoryShowing=null;cloudReady=false;ready=false;writeChain=Promise.resolve();weeks={};oldWeeks={};loggingDate=today;
  if(!u?.emailVerified){profile=defaultProfile();days={};reminderDismiss="";lastReminder="";if(!u&&dialog.open&&(activeDialog!=="account"||$("signOut"))){close();body.innerHTML=""}render();return}
  profile=defaultProfile();days={};render();
  const pRef=F.doc(db,"users",u.uid);
@@ -469,11 +483,11 @@ function subscribeRoom(force=false){
  roomUnsub.push(F.onSnapshot(ref,s=>{if(roomObserved!==watchKey)return;if(!s.exists()){room=null;render();return}const first=!room;room=s.data();render();if(first)syncWeek(roomId)},e=>{if(roomObserved!==watchKey)return;room=null;scores=[];lastScores=[];previousV12Scores=[];roomAvatars={};agreements={};previousAgreements={};agreementsReady=false;commitments={};commitmentsReady=false;render();error("This room is unavailable or your email is no longer invited.")}));
  roomUnsub.push(F.onSnapshot(F.collection(db,"rooms",roomId,"avatars"),s=>{if(roomObserved!==watchKey)return;roomAvatars=Object.fromEntries(s.docs.map(x=>[x.id,validAvatar(x.data().image)]));render()},e=>console.warn(e)));
  roomUnsub.push(F.onSnapshot(scoreRef(key),s=>{if(roomObserved!==watchKey)return;scores=s.docs.map(x=>x.data());render()},e=>console.warn(e)));
- roomUnsub.push(F.onSnapshot(scoreRef(prev),s=>{if(roomObserved!==watchKey)return;lastScores=s.docs.map(x=>x.data());render()},e=>console.warn(e)));
- roomUnsub.push(F.onSnapshot(F.collection(db,"rooms",roomId,"weeks",prev,"dailyScores"),s=>{if(roomObserved!==watchKey)return;previousV12Scores=s.docs.map(x=>x.data());render()},e=>console.warn(e)));
+ roomUnsub.push(F.onSnapshot(scoreRef(prev),s=>{if(roomObserved!==watchKey)return;lastScores=s.docs.map(x=>x.data());previousReady.fair=true;render()},e=>console.warn(e)));
+ roomUnsub.push(F.onSnapshot(F.collection(db,"rooms",roomId,"weeks",prev,"dailyScores"),s=>{if(roomObserved!==watchKey)return;previousV12Scores=s.docs.map(x=>x.data());previousReady.legacy=true;render()},e=>console.warn(e)));
  roomUnsub.push(F.onSnapshot(agreementRef(key),s=>{if(roomObserved!==watchKey)return;agreements=agreementMap(s);agreementsReady=true;render();void applyApproved()},e=>{if(roomObserved!==watchKey)return;agreementsReady=false;render();error("Publish the updated V13 Firestore rules to use daily goal agreements.");console.warn(e)}));
  roomUnsub.push(F.onSnapshot(F.collection(db,"rooms",roomId,"weeks",key,"weeklyCommitments"),s=>{if(roomObserved!==watchKey)return;commitments=agreementMap(s);commitmentsReady=true;render();void applyApproved()},e=>{if(roomObserved!==watchKey)return;commitmentsReady=false;render();error("Publish V13 rules to set weekly workout days.");console.warn(e)}));
- roomUnsub.push(F.onSnapshot(agreementRef(prev),s=>{if(roomObserved!==watchKey)return;previousAgreements=agreementMap(s);render()},e=>console.warn(e)));
+ roomUnsub.push(F.onSnapshot(agreementRef(prev),s=>{if(roomObserved!==watchKey)return;previousAgreements=agreementMap(s);previousReady.agreements=true;render()},e=>console.warn(e)));
 }
 async function competitionHistory(){
  if(!writable()||!room)return;
@@ -516,4 +530,83 @@ function roomDialog(){if(!requireCloud())return;
  $("leaveRoom").onclick=async()=>{if(!confirm("Leave this room? Existing shared results stay in the room."))return;if(await saveProfile({...profile,room:""})){clearRoomSubs();render();close();toast("Left room.")}};
 }
 $("roomBtn").onclick=roomDialog;$("competitionAction").onclick=roomDialog;
+// Cosmetic reward layer: use the existing owner-only Firestore paths.
+// These records never change XP, attendance, goal approval, or competition points.
+function renderGameRewards(){
+ const records=allWeeks(),n=chestCount(records),ready=availableChests(records,today),claimed=current().chests?.[today]===true,r=dailyResult(current(),today);
+ $("rewardBtn").setAttribute("data-ready",String(ready.length>0));
+ $("chestTitle").textContent=ready.includes(today)?"Daily chest ready!":ready.length?ready.length+" reward "+(ready.length===1?"chest":"chests")+" ready":claimed?"Daily chest collected":"Daily reward chest";
+ $("chestHint").textContent=ready.length?"Open your reward · "+n+" collected":claimed?"View your unlocked cosmetics":r.done+" of "+dayEntry(current(),today).plan.length+" workouts complete · Locker";
+ $("soundBtn").setAttribute("aria-pressed",String(gameSound()));
+ $("soundIcon").textContent=gameSound()?"♪":"×";
+ $("soundLabel").textContent=gameSound()?"Sound on":"Sound off";
+}
+$("soundBtn").onclick=async()=>{
+ if(!writable())return;
+ const on=!gameSound();if(on)unlockGameAudio();
+ $("soundBtn").disabled=true;try{if(await saveProfile({...profile,gameSound:on})&&on)play("select")}finally{$("soundBtn").disabled=false}
+};
+function chestArt(){
+ return '<div class="chest-art" aria-hidden="true"><div class="chest-aura"></div><div class="chest-lid"></div><div class="chest-body"></div><div class="chest-lock"></div></div>';
+}
+async function collectRewardChest(date){
+ if(!writable())return null;
+ const key=weekStart(date),before=chestCount(allWeeks());
+ const saved=await mutateWeek(w=>claimDailyChest(w,date,today),{publish:false,key});
+ if(!saved)return null;
+ const after=chestCount(allWeeks()),unlocked=cosmeticUnlocks(after).filter(x=>x.at>before);
+ return {after,unlocked};
+}
+function rewardsDialog(tab="frame",draft=null,celebration=null){
+ if(!writable())return;
+ if(!COSMETIC_ITEMS[tab])tab="frame";
+ const records=allWeeks(),count=chestCount(records),options=availableChests(records,today),chosen=options[0],next=nextCosmetic(count);
+ draft=validCosmetics(draft||profile.cosmetics,count);
+ const label={frame:"Frames",backdrop:"Backgrounds",badge:"Badges"};
+ const chestStatus=celebration?"Chest collected!":chosen?"Your reward is ready":current().chests?.[today]?"Daily chest collected":"Daily reward chest";
+ const sub=celebration?(celebration.unlocked.length?"New unlock: "+celebration.unlocked.map(x=>x.name).join(" & "):"One more chest added to your collection."):chosen?formatDay(chosen,{weekday:"long",month:"short",day:"numeric"})+" • Daily goals complete":"Complete your daily workout goals to open one chest. Missed claims remain available.";
+ const items=COSMETIC_ITEMS[tab].map(item=>{
+  const on=count>=item.at,selected=draft[tab]===item.id,preview={frame:"classic",backdrop:"plain",badge:"none",[tab]:item.id};
+  return '<button type="button" class="cosmetic-item" data-cosmetic="'+esc(item.id)+'" aria-pressed="'+selected+'" '+(on?"":"disabled")+'><span class="avatar-frame cosmetic-avatar cosmetic-swatch"'+cosmeticAttrs(preview)+'><span>'+(on?"✦":"•")+'</span></span><span class="cosmetic-item-copy"><strong>'+esc(item.name)+'</strong><small>'+(selected?"Equipped":on?"Unlocked":item.at+" chests · Locked")+'</small></span></button>';
+ }).join("");
+ show("Rewards & outfit locker",'<div class="chest-showcase '+(celebration?"opened":"")+'">'+chestArt()+'<h3>'+esc(chestStatus)+'</h3><p>'+esc(sub)+'</p>'+(celebration?'<p class="reward-unlock">'+(celebration.unlocked.length?"✦ "+esc(celebration.unlocked.map(x=>x.name).join(" & ")):"✦ "+count+" chests collected")+'</p>':"")+(chosen?'<button type="button" id="openDailyChest" class="button primary">'+(celebration?"Open next chest":"Open reward chest")+'</button>':"")+'</div><div class="locker-top"><div class="avatar-frame cosmetic-avatar" id="lockerPreview"'+cosmeticAttrs(draft)+'>'+avatarMarkup(profile.avatar,profile.name)+'</div><div><h3>Outfit locker</h3><p>'+count+' '+(count===1?"chest":"chests")+' collected · '+cosmeticUnlocks(count).length+' cosmetic rewards unlocked</p><p>'+(next?"Next unlock: "+esc(next.name)+" at "+next.at+" chests":"All cosmetics unlocked!")+'</p></div></div><div class="locker-tabs" role="group" aria-label="Cosmetic category">'+Object.entries(label).map(([k,v])=>'<button type="button" data-locker-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join("")+'</div><div class="cosmetic-grid">'+items+'</div><p class="form-note">Rewards are earned cosmetics only. No purchases, random rewards, extra XP or competition advantage.</p><button class="button primary" id="saveCosmetics" type="button">Save look</button>',"rewards");
+ body.querySelectorAll("[data-locker-tab]").forEach(b=>b.onclick=()=>rewardsDialog(b.dataset.lockerTab,draft));
+ body.querySelectorAll("[data-cosmetic]").forEach(b=>b.onclick=()=>{draft[tab]=b.dataset.cosmetic;play("select");rewardsDialog(tab,draft)});
+ if(chosen)$("openDailyChest").onclick=async()=>{const b=$("openDailyChest");b.disabled=true;b.textContent="Opening…";try{const result=await collectRewardChest(chosen);if(result){play("chest");if(activeDialog==="rewards")rewardsDialog(tab,draft,result)}}catch(e){error(e);if(activeDialog==="rewards")rewardsDialog(tab,draft)}};
+ $("saveCosmetics").onclick=async()=>{const b=$("saveCosmetics");b.disabled=true;try{const safe=validCosmetics(draft,chestCount(allWeeks()));if(await saveProfile({...profile,cosmetics:safe})){play("select");if(activeDialog==="rewards")rewardsDialog(tab,safe);toast("Your look is saved.")}}finally{b.disabled=false}};
+}
+$("rewardBtn").onclick=()=>rewardsDialog();
+function victoryKey(){return user?.uid+"|"+profile.room+"|"+shiftDay(week,-7)}
+function victoryRows(){
+ const key=shiftDay(week,-7),fair=eligibleScores(lastScores,previousAgreements,key);
+ return fair.length?fair:eligibleScores(previousV12Scores,previousAgreements,key);
+}
+function showVictory(manual=false){
+ if(!signedIn()||!room)return false;
+ const result=competitionResult(victoryRows()),winners=result.winners;
+ if(!winners.length)return false;
+ const vd=$("victoryDialog");if(vd.open||dialog.open)return false;
+ const key=victoryKey();if(!manual&&(seenVictories.has(key)||profile.seenVictoryKey===key))return false;
+ const tied=winners.length>1,won=winners.some(x=>x.uid===user.uid);
+ $("victoryWeek").textContent=formatDay(shiftDay(week,-7))+" – "+formatDay(shiftDay(week,-1))+" · Final results";
+ $("victoryTitle").textContent=tied?"Shared victory!":won?"You are the champion!":"Weekly champion";
+ $("victoryNames").textContent=winners.map(x=>x.name).join(" & ");
+ $("victoryPoints").textContent=fmt(winners[0].points)+" pts";
+ $("victoryDetail").textContent=won?"Your consistent effort paid off. A new quest awaits.":"A new week is a fresh chance. Keep building at your own pace.";
+ victoryShowing={key,uid:user.uid,epoch:accountEpoch};seenVictories.add(key);vd.showModal();play("victory");return true;
+}
+function maybeVictory(){
+ if(!signedIn()||!room||!previousReady.fair||!previousReady.legacy||!previousReady.agreements||dialog.open||$("victoryDialog").open)return;
+ const key=victoryKey();
+ if(seenVictories.has(key)||profile.seenVictoryKey===key||!victoryRows().some(x=>x.uid===user.uid)||!competitionResult(victoryRows()).winners.length||victoryTimer)return;
+ victoryTimer=setTimeout(()=>{victoryTimer=null;if(signedIn()&&key===victoryKey()&&!dialog.open)showVictory()},600);
+}
+$("championLabel").onclick=()=>showVictory(true);
+$("victoryClose").onclick=()=>$("victoryDialog").close();
+$("victoryDialog").addEventListener("close",()=>{
+ const shown=victoryShowing;victoryShowing=null;
+ if(shown&&signedIn()&&shown.uid===user.uid&&shown.epoch===accountEpoch&&profile.seenVictoryKey!==shown.key)void saveProfile({...profile,seenVictoryKey:shown.key});
+});
+dialog.addEventListener("close",()=>maybeVictory());
+
 render();setupFirebase();setInterval(updateClock,15000);window.addEventListener("focus",updateClock);
