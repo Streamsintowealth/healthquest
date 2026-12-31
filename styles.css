@@ -996,3 +996,232 @@ button:active:not(:disabled){filter:brightness(.94)}
 @media(max-width:720px){.rank-list.race-list{max-height:300px}.race-head h3{font-size:14px}.race-timer{min-width:87px}.race-row{padding:8px;gap:5px}.race-row-top{grid-template-columns:18px 28px minmax(0,1fr) auto;gap:6px}.race-row .rank-avatar{width:28px;height:28px}.race-name{font-size:12px}.race-points{font-size:12px}.race-meter{height:11px}}
 @media(max-width:360px){.race-head p{font-size:9px}.race-timer{min-width:82px;padding:5px 6px}.race-timer strong{font-size:11px}.race-row-top{gap:5px;grid-template-columns:15px 25px minmax(0,1fr) auto}.race-row .rank-avatar{width:25px;height:25px}.race-points{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.race-row.newly-cleared,.race-row.newly-cleared .race-meter i:after{animation:none!important}.race-meter i{transition:none!important}}
+
+/* V17 — one compact home, rewards/progress tabs, circular workout cards. */
+.topbar .compact-nav{gap:7px;margin-left:auto;margin-right:auto;border:0;padding:5px;background:#f0edff;align-self:center;border-radius:13px;min-height:42px}
+.compact-nav .nav-tab{position:relative;display:flex;gap:6px;align-items:center;justify-content:center;min-height:38px;border:0;border-radius:9px;padding:6px 12px;font-size:12px;color:#5d567a;background:transparent;font-weight:800;touch-action:manipulation}
+.compact-nav .nav-tab[aria-current="page"]{color:#4b32ce;background:#fff;box-shadow:0 2px 8px #3a26881c}
+.nav-symbol{font-size:18px;line-height:1.1}
+.nav-dot{width:8px;height:8px;position:absolute;top:4px;right:5px;border:1px solid white;border-radius:50%;background:#e6af39;box-shadow:0 0 0 2px #f0d49e70}
+.shell{padding-top:13px}
+.hero-inner{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;padding:18px 22px;min-height:0}
+.hero-copy h1{font-size:clamp(24px,2.35vw,34px);margin-bottom:3px}
+.hero-copy .eyebrow{font-size:11px;margin-bottom:2px}
+.hero-copy p{font-size:11px}
+.player-hud{margin-top:9px;max-width:390px}
+.hero-main .health{padding:12px 15px;min-width:0}
+.hero-main .score-line strong{font-size:clamp(40px,4.5vw,60px)}
+.hero-main .score-line{margin-bottom:8px}
+.hero-main .health-caption{margin-top:6px}
+.health-quest-state{margin-top:4px}
+.dashboard{margin:11px 0;gap:13px;grid-template-columns:minmax(0,.92fr) minmax(0,1.4fr);align-items:start}
+.dashboard .panel{padding:13px 15px;gap:8px}
+.dashboard .panel h2{font-size:clamp(18px,2vw,23px);line-height:1.2}
+.dashboard .panel-head .icon-btn{min-height:34px;min-width:34px;font-size:17px}
+#roomBtn[data-room="false"]{height:33px;min-height:33px;font-size:12px;font-weight:800;padding:0 9px;color:#5740cf;background:#f2eeff;border-color:#ded6fd}
+.dashboard .challenge-line{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px;align-items:center;font-size:12px}
+.dashboard .challenge-line small{font-size:10px}
+.quest-race{gap:6px}
+.race-head h3{font-size:15px;margin-bottom:2px}
+.race-head p{font-size:10px}
+.race-timer{padding:5px 7px;min-width:91px}
+.rank-list.compact-race-list{max-height:none;overflow:visible;padding:0;gap:5px}
+.compact-race-list .race-row{padding:6px 8px;gap:4px;box-shadow:none}
+.compact-race-list .race-row-top{grid-template-columns:17px 25px minmax(0,1fr) auto;gap:5px}
+.compact-race-list .rank-avatar{width:25px;height:25px;font-size:10px}
+.compact-race-list .race-schedule{display:none}
+.compact-race-list .race-name{font-size:12px}
+.compact-race-list .race-points{font-size:12px}
+.compact-race-list .race-score-block{display:flex;flex-direction:row;align-items:center;justify-items:end;gap:4px;max-width:none}
+.compact-race-list .race-tag{font-size:8px;line-height:1.1;padding:2px 4px}
+.compact-race-list .race-meter-line{grid-template-columns:minmax(0,1fr) 35px;gap:5px}
+.compact-race-list .race-meter{height:9px}
+.compact-race-list .race-percent{font-size:13px}
+.compact-race-list .race-meta{font-size:9px;gap:2px}
+.compact-race-list .race-private-note,.compact-race-list .race-pending-line{font-size:9px}
+.view-more-race{padding:4px 0;justify-self:center;min-height:25px;font-size:11px;color:#5f46ce;font-weight:850;touch-action:manipulation}
+.compact-race-gap{padding:4px 8px;font-size:10px;line-height:1.3;gap:5px;min-height:0}
+.compact-race-gap .race-gap-icon{font-size:14px}
+.compact-week{gap:6px;margin-top:0}
+.compact-week .campaign-header{font-size:11px;flex-wrap:wrap;gap:4px}
+.compact-week .campaign-header>small{margin-left:auto}
+.training-days-chip{border:1px solid #e2dcfb;background:#f5f2ff;border-radius:6px;padding:3px 5px;font-size:10px;line-height:1.2}
+.compact-week .day-dots{gap:2px}
+.compact-week .day-dot{padding:3px 1px;gap:4px}
+.compact-week .day-dot i{height:24px;width:24px;font-size:12px}
+.compact-week .day-dots:before{top:15px}
+.compact-week .agreement-status{padding:6px 8px;font-size:11px;margin:0}
+.weekly-details{border-top:1px solid #e9e5f2;padding-top:4px;font-size:11px}
+.weekly-details summary{display:flex;align-items:center;gap:5px;list-style:none;cursor:pointer;touch-action:manipulation;color:#6652ba;font-weight:800;padding:4px 0;min-height:24px}
+.weekly-details summary::-webkit-details-marker{display:none}
+.weekly-details summary:before{content:"▸";font-size:12px}
+.weekly-details[open] summary:before{content:"▾"}
+.weekly-details summary span{margin-left:auto;color:#504183;font-variant-numeric:tabular-nums;font-weight:850}
+.weekly-details .week-track{margin-top:4px}
+.weekly-details .week-schedule-note{font-size:10px;margin:5px 0 0}
+.weekly-details .competition-link{font-size:12px;padding:4px 0}
+.ring-instruction{font-size:10px;color:#77748a;line-height:1.35}
+.workout-list.workout-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;overflow:visible;gap:8px;align-items:stretch}
+.workout-grid .workout-card{gap:7px;min-height:0;align-items:stretch;display:flex;flex-direction:column;padding:9px;background:linear-gradient(145deg,#fdfcff,#f7f6fc);border:1px solid #e2deef;border-radius:11px;box-shadow:0 1px 4px #3e286d0b}
+.workout-grid .workout-card.done{border-color:#b9e6d5;background:linear-gradient(145deg,#f0fff8,#f5fcf9)}
+.workout-card-main{min-width:0;display:flex;align-items:center;gap:8px;flex:1}
+.workout-grid .workout-info{min-width:0;display:block;flex:1}
+.workout-grid .workout-info strong{font-size:13px;line-height:1.24;overflow-wrap:anywhere;font-weight:850;color:#272344}
+.workout-grid .workout-info>small{font-size:11px;line-height:1.25;color:#625d78;margin-top:3px}
+.workout-grid .workout-info small .day-log,.workout-grid .workout-info small .set-note{font-size:9px;line-height:1.2;margin-top:3px}
+.workout-grid .workout-card.done .workout-info strong{color:#117c60}
+.workout-grid .workout-card .workout-ring{--ring-accent:#7960ee;--ring-track:#e5def6;width:63px;height:63px;min-width:63px;flex:0 0 63px;display:grid;place-items:center;border:0;border-radius:50%;padding:5px;background:conic-gradient(var(--ring-accent) var(--goal-pct),var(--ring-track) 0);box-shadow:0 2px 6px #6c55c128;touch-action:manipulation;color:#4d369e}
+.workout-grid .workout-card.done .workout-ring{--ring-accent:#16bc89;--ring-track:#caeee0;color:#118366;background:conic-gradient(var(--ring-accent) var(--goal-pct),var(--ring-track) 0);box-shadow:0 2px 6px #16bc893a}
+.workout-grid .workout-ring .ring-inner{width:100%;height:100%;display:grid;align-content:center;justify-items:center;gap:1px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px #faf8ff}
+.workout-ring .ring-inner strong{font-size:15px;line-height:1.1;letter-spacing:-.4px;font-weight:900}
+.workout-ring .ring-inner small{font-size:9px;line-height:1.1;font-weight:750;color:#756a9d}
+.workout-card.done .workout-ring .ring-inner small{font-size:14px;color:#10a477;line-height:1}
+.workout-grid .stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr);gap:5px;width:100%;margin-top:auto}
+.workout-grid .stepper button{width:100%;min-width:0;height:39px;padding:0 3px;font-size:18px;font-weight:800;border-radius:8px;touch-action:manipulation}
+.workout-grid .stepper .interval-btn{height:39px;min-width:0;padding:0 3px;font-size:12px;gap:2px}
+.workout-grid .interval-caret{font-size:9px}
+.check-only-hint{display:grid;place-items:center;min-height:39px;color:#77708e;font-size:10px;font-weight:700;border:1px dashed #e1dcec;border-radius:8px;padding:4px;text-align:center}
+.workout-grid .workout-card.done .check-only-hint{color:#217e64;border-color:#b9e6d5}
+.dashboard .workout .panel-footer{margin-top:1px}
+.dashboard .workout .panel-footer .subtle{font-size:11px}
+.dashboard .workout .panel-footer .text-btn,.dashboard #undoWorkoutBtn{font-size:11px;padding:5px 0}
+#undoWorkoutBtn{margin-top:0}
+.supplemental-page{display:grid;gap:13px;margin:3px auto 0;max-width:810px}
+.supplemental-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:1px}
+.supplemental-head h1{font-size:clamp(25px,3.4vw,34px);color:#231c45;margin-bottom:3px}
+.supplemental-head p{color:#777289;font-size:12px;line-height:1.4}
+.reward-quest-panel .quest-route{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.reward-quest-panel .quest-route-head{grid-column:1/-1;color:#7760c5;padding:0}
+.reward-quest-panel .quest-route-head small{color:#746d8a}
+.reward-quest-panel .quest-node{min-height:60px}
+.reward-quest-panel .quest-node-copy small{font-size:11px;line-height:1.3}
+.reward-quest-panel .quest-node[data-state="waiting"]{background:#2a2455}
+.supplemental-page .rewards-strip{margin:0}
+.reward-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.reward-actions .achievement{width:100%;text-align:left;display:flex;align-items:center;justify-content:flex-start;gap:10px}
+.supplemental-page .achievements{margin:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.progress-profile{display:grid;grid-template-columns:67px minmax(0,1fr) auto;gap:13px;align-items:center}
+.progress-profile-level{background:linear-gradient(135deg,#7655e2,#393082);color:#fff;display:grid;justify-items:center;align-content:center;padding:8px;border-radius:12px;min-height:66px;border:1px solid #c2a1f1;box-shadow:inset 0 1px 0 #fff5}
+.progress-profile-level span{font-size:10px;letter-spacing:1.2px;font-weight:800}
+.progress-profile-level strong{font-size:29px;line-height:1.1;font-weight:900}
+.progress-profile>div:nth-child(2)>strong{display:block;font-size:18px;font-weight:850;color:#32265c}
+.progress-profile>div:nth-child(2)>small{display:block;line-height:1.4;font-size:11px;color:#6d6881;margin-top:3px}
+.progress-profile .journey-meter{background:#eae6f7;margin:6px 0 0}
+.progress-profile .journey-meter i{background:linear-gradient(90deg,#8c73e8,#f0c35d)}
+.progress-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.settings-hub{display:grid;gap:9px}
+.settings-hub button{text-align:left;justify-content:flex-start}
+.race-modal-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:11px;color:#716889;font-weight:700;margin-bottom:9px}
+.race-modal-head strong{font-size:12px;color:#5c40c5;white-space:nowrap}
+.rank-list.all-race-list{max-height:none;overflow:visible;padding:1px;gap:8px}
+@media(min-width:1100px){.workout-list.workout-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.workout-grid .workout-card{padding:10px}.dashboard{grid-template-columns:minmax(0,.85fr) minmax(0,1.55fr)}}
+@media(max-width:850px) and (min-width:721px){.dashboard{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:9px}.dashboard .panel{padding:10px}.workout-grid .workout-card{padding:6px}.workout-grid .workout-card .workout-ring{width:49px;height:49px;min-width:49px;flex-basis:49px;padding:4px}.workout-card-main{gap:5px}.workout-ring .ring-inner strong{font-size:12px}.workout-grid .workout-info strong{font-size:11px}.workout-grid .workout-info>small{font-size:10px}}
+@media(max-width:720px){
+ .topbar{height:50px;padding:0 10px;backdrop-filter:none;background:#fafbfff8;gap:6px}
+ .brand{font-size:20px;gap:6px}
+ .brandmark{width:29px;height:29px;font-size:18px;border-radius:9px}
+ .top-actions{gap:6px}
+ .top-actions #remindBtn,.top-actions #accountBtn,.top-actions #syncBadge{display:none!important}
+ .top-actions .icon-btn{height:34px;min-height:34px;min-width:34px;font-size:18px}
+ .top-actions .avatar-frame{width:32px;height:32px}
+ .topbar .compact-nav:not([hidden]){display:flex!important;position:fixed;left:0;right:0;bottom:0;top:auto;z-index:80;align-items:stretch;justify-content:space-around;background:#fcfbff;border:0;border-top:1px solid #ddd5ef;border-radius:0;margin:0;min-height:0;padding:4px 9px calc(4px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 17px #2417461c;gap:5px}
+ .compact-nav .nav-tab{flex:1;flex-direction:column;gap:1px;padding:5px 4px;font-size:10px;line-height:1.1;min-width:0;min-height:43px}
+ .compact-nav .nav-symbol{font-size:21px}
+ .compact-nav .nav-dot{right:calc(50% - 17px);top:4px}
+ .shell{padding:9px 9px 14px}
+ body:has(.compact-nav:not([hidden])) .shell{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+ .hero{border-radius:13px}
+ .hero-inner{grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 12px 9px;min-height:0}
+ .hero-copy{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:2px 8px;align-items:center;padding:0}
+ .hero-copy h1{grid-column:1;grid-row:1;font-size:20px;line-height:1.14;letter-spacing:-.55px;margin:0}
+ .hero-copy .eyebrow{grid-column:1;grid-row:2;font-size:9px;line-height:1.25;margin:0}
+ .hero-copy p{grid-column:1;grid-row:3;font-size:10px;line-height:1.25;margin:0}
+ .hero .player-hud{grid-column:2;grid-row:1/4;gap:6px;margin:0;max-width:100%}
+ .hero .player-hud .level-shield{width:44px;height:51px;flex-basis:44px;gap:1px;padding:3px;border-radius:9px 9px 13px 13px}
+ .hero .player-hud .level-shield .level-icon{font-size:10px}
+ .hero .player-hud .level-shield .level-label{font-size:7px;letter-spacing:.7px}
+ .hero .player-hud .level-shield strong{font-size:20px}
+ .player-xp{gap:3px;min-width:0}
+ .player-xp .game-rank{font-size:10px;line-height:1.1;padding:2px 4px}
+ .level-progress-caption{font-size:8px;line-height:1.2}
+ .level-lifetime-track{height:4px}
+ .daily-xp-row{gap:3px;flex-wrap:wrap}
+ .daily-xp-row small,.daily-xp-row strong{font-size:8px}
+ .daily-xp-row .xp-track{display:none}
+ .hero-main .health{padding:7px 10px;border-radius:9px;background:#151a3bb5}
+ .hero-main .score-line{min-height:0;gap:7px;margin-bottom:5px}
+ .hero-main .score-line strong{font-size:40px;line-height:1;letter-spacing:-1.4px}
+ .hero-main .daily-label{font-size:10px;letter-spacing:.4px}
+ .hero-main .health-track{height:15px}
+ .hero-main .health-caption{font-size:10px;margin-top:5px}
+ .health-quest-state{font-size:9px;margin-top:2px}
+ .dashboard{grid-template-columns:minmax(0,1fr);margin:9px 0;gap:9px}
+ .dashboard .panel{padding:10px;gap:6px;border-radius:13px}
+ .dashboard .panel h2{font-size:18px}
+ .dashboard .mission-heading-icon{width:23px;height:23px;font-size:14px}
+ .dashboard .challenge-line{font-size:11px}
+ .race-head h3{font-size:13px}
+ .race-head p{font-size:9px}
+ .race-timer{padding:4px 6px;min-width:82px}
+ .race-timer small{font-size:8px}
+ .race-timer strong{font-size:11px}
+ .compact-race-list .race-row{padding:5px 7px;gap:3px}
+ .compact-race-list .race-row-top{grid-template-columns:16px 24px minmax(0,1fr) auto}
+ .compact-race-list .rank-avatar{width:23px;height:23px}
+ .compact-race-list .race-place{font-size:12px}
+ .compact-race-list .race-row.leader .race-place{font-size:15px}
+ .compact-race-list .race-name{font-size:11px}
+ .compact-race-list .race-points{font-size:11px}
+ .compact-race-list .race-meter{height:8px}
+ .compact-race-list .race-percent{font-size:12px}
+ .compact-race-list .race-meta{font-size:9px}
+ .compact-week .campaign-header{font-size:10px}
+ .compact-week .campaign-header small{font-size:9px}
+ .compact-week .day-dot{min-height:37px;font-size:9px}
+ .compact-week .day-dot i{height:24px;width:24px}
+ .weekly-details summary{font-size:10px;min-height:24px}
+ .workout-list.workout-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .workout-grid .workout-card{padding:7px;gap:6px}
+ .workout-card-main{gap:6px}
+ .workout-grid .workout-card .workout-ring{width:53px;height:53px;min-width:53px;flex-basis:53px;padding:4px}
+ .workout-ring .ring-inner strong{font-size:12px}
+ .workout-ring .ring-inner small{font-size:8px}
+ .workout-grid .workout-info strong{font-size:12px}
+ .workout-grid .workout-info>small{font-size:10px;line-height:1.2}
+ .workout-grid .workout-info small .set-note,.workout-grid .workout-info small .day-log{font-size:9px}
+ .workout-grid .stepper button,.workout-grid .stepper .interval-btn{height:42px}
+ .check-only-hint{min-height:42px}
+ .ring-instruction{font-size:9px}
+ .dashboard .panel-head .edit-workouts{font-size:12px}
+ .log-date-label{font-size:10px;margin-top:2px}
+ .supplemental-page{gap:10px}
+ .supplemental-head{gap:6px}
+ .supplemental-head h1{font-size:25px}
+ .supplemental-page .panel{padding:12px;gap:8px}
+ .reward-quest-panel .quest-route{grid-template-columns:minmax(0,1fr);gap:6px}
+ .reward-quest-panel .quest-node{display:flex;min-height:47px;padding:7px 9px}
+ .reward-quest-panel .quest-node-copy{flex:1;text-align:left}
+ .reward-quest-panel .quest-node-copy strong{font-size:12px}
+ .reward-quest-panel .quest-node-copy small{font-size:10px}
+ .reward-quest-panel .quest-node-symbol{width:27px;height:27px;flex:0 0 27px}
+ .reward-quest-panel .quest-node-status{margin-left:auto}
+ .progress-profile{grid-template-columns:52px minmax(0,1fr) auto}
+ .progress-profile-level{min-height:58px}
+ .progress-profile-level strong{font-size:24px}
+ .progress-profile>div:nth-child(2)>strong{font-size:15px}
+ .progress-profile>div:nth-child(2)>small{font-size:10px}
+ .supplemental-page .button.small{font-size:11px;min-height:36px;padding:6px 8px}
+ .progress-actions{grid-template-columns:minmax(0,1fr)}
+ .supplemental-page .achievements{gap:8px}
+ .supplemental-page .achievement{min-height:70px}
+ .game-feedback{bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+ .xp-float{bottom:calc(123px + env(safe-area-inset-bottom,0px))}
+ .toast{bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:360px){.hero-inner{padding:8px}.hero-copy h1{font-size:18px}.hero .player-hud .level-shield{width:39px;flex-basis:39px}.compact-race-list .race-score-block{gap:2px}.compact-race-list .race-tag{font-size:7px;padding:2px}.dashboard .panel{padding:8px}.workout-grid .workout-card{padding:5px}.workout-card-main{gap:4px}.workout-grid .workout-card .workout-ring{width:47px;height:47px;min-width:47px;flex-basis:47px;padding:3px}.workout-grid .workout-info strong{font-size:11px}.workout-grid .workout-info>small{font-size:9px}.progress-profile{grid-template-columns:48px minmax(0,1fr)}.progress-profile #progressRankBtn{grid-column:1/-1}.dashboard .workout-grid .stepper button{height:42px}}
+
+/* Keep the compact hero and weekly finish marker consistent. */
+.hero{min-height:0}
+.compact-week .day-dot:last-child:is(.completed,.rest-day,.partial){position:relative}
+.compact-week .day-dot:last-child:is(.completed,.rest-day,.partial)::after{content:"⚑";position:absolute;top:1px;left:calc(50% + 6px);font-size:10px;font-weight:900;color:#b58531;text-shadow:0 0 2px white}
+@media(max-width:720px){body.member-active .shell{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}}

@@ -11,7 +11,7 @@ const configured=!!(firebaseConfig.apiKey&&firebaseConfig.projectId&&firebaseCon
 try{localStorage.removeItem("healthquest-v1");localStorage.removeItem("hq_usda_key")}catch{}
 let profile=defaultProfile(),days={},oldWeeks={},weeks={},today=dateKey(),week=weekStart(today),loggingDate=today,auth=null,db=null,F=null,user=null,ready=false,room=null,scores=[],lastScores=[],previousV12Scores=[],roomAvatars={},agreements={},previousAgreements={},agreementsReady=false,commitments={},commitmentsReady=false,unsub=[],roomUnsub=[],roomObserved="",cloudReady=false,authResolved=false;
 let accountEpoch=0;
-let scoreStatus="loading",raceStateKey="",racePrior=null;
+let scoreStatus="loading",raceStateKey="",racePrior=null,raceFullHtml="",raceFullCount=0,activePage="home";
 let previousReady={fair:false,legacy:false,agreements:false},victoryTimer,victoryShowing=null;
 const seenVictories=new Set();
 let toastTimer,reminderDismiss="",lastReminder="",activeDialog="";
@@ -113,17 +113,27 @@ function unitText(unit,amount){const singular={reps:"rep",sets:"set",min:"minute
 const defaultInterval=unit=>unit==="min"||unit==="sec"?5:1;
 function workoutSummary(g,w,date){
  const amount=dailyAmount(w,date,g);
- const main=fmt(amount)+" / "+fmt(g.target)+" "+esc(unitText(g.unit,g.target))+(date===today?" today":" on "+formatDay(date,{weekday:"short"}));
+ const main=g.unit==="check"?(amount>=g.target?"Complete":"Not logged"):fmt(amount)+" / "+fmt(g.target)+" "+esc(unitText(g.unit,g.target));
  const minimum=g.minimum>0?'<span class="day-log">Daily minimum '+fmt(g.minimum)+(amount>=g.minimum?' ✓':'')+'</span>':"";
  const reps=g.unit==="sets"&&g.repsPerSet?'<span class="set-note">'+fmt(g.repsPerSet)+' reps/set · '+fmt(amount*g.repsPerSet)+' / '+fmt(g.target*g.repsPerSet)+' reps</span>':"";
- return main+minimum+reps+workoutMeter(g,amount);
+ return main+minimum+reps;
 }
 function previousCompetitionResult(){
  const key=shiftDay(week,-7),fair=eligibleScores(lastScores,previousAgreements,key);
  return competitionResult(fair.length?fair:eligibleScores(previousV12Scores,previousAgreements,key));
 }
+function navigatePage(page){
+ if(!signedIn())return;
+ activePage=["home","rewards","progress"].includes(page)?page:"home";
+ render();
+ window.scrollTo?.({top:0,behavior:"auto"});
+}
 function render(){const visible=signedIn();
- $("publicLanding").hidden=visible;$("memberHero").hidden=!visible;$("memberFooter").hidden=!visible;$("signInGate").hidden=visible;$("heroMain").hidden=!visible;$("dashboard").hidden=!visible;$("achievements").hidden=!visible;$("rewardsStrip").hidden=!visible;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;$("memberNav").hidden=!visible;$("myAvatarBtn").hidden=!visible;
+ if(!visible)activePage="home";
+ document.body?.classList.toggle("member-active",visible);
+ const atHome=visible&&activePage==="home",atRewards=visible&&activePage==="rewards",atProgress=visible&&activePage==="progress";
+ $("publicLanding").hidden=visible;$("memberHero").hidden=!atHome;$("memberFooter").hidden=true;$("signInGate").hidden=visible;$("heroMain").hidden=!atHome;$("dashboard").hidden=!atHome;$("rewardsPage").hidden=!atRewards;$("progressPage").hidden=!atProgress;$("achievements").hidden=!atProgress;$("rewardsStrip").hidden=!atRewards;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;$("memberNav").hidden=!visible;$("myAvatarBtn").hidden=!visible;
+ for(const page of ["home","rewards","progress"]){const nav=$(page+"Nav");nav.setAttribute("aria-current",activePage===page?"page":"false");}
  $("syncBadge").textContent=visible?"Cloud account":!configured?"Setup needed":!authResolved?"Connecting…":user&&!user.emailVerified?"Verify email":user?"Loading account":"Sign-in required";
  $("accountBtn").textContent=user?(user.emailVerified?"Account":"Verify email"):"Sign in";
  $("heroTitle").textContent=visible?"Your daily quest":"Health Quest";
@@ -132,23 +142,29 @@ function render(){const visible=signedIn();
  if(!visible){clearReward();$("agreementBtn").hidden=true;$("undoWorkoutBtn").hidden=true;$("frequencySummary").textContent="";$("trainingDaysBtn").textContent="Set days";$("greeting").textContent="Small steps. Stronger together.";$("reminderBanner").hidden=true;
  for(const key of ["workoutList","workoutFoot","rankList","weekDots","myAvatarBtn","healthNumber","myName","healthCaption","levelNumber","xpLabel","weeklyPoints","challengeName","streak","milestone","milestoneSub","bonusStatus","bonusLabel","xpNext","bonusHint","championLabel","logDateLabel","weekScheduleNote"])$(key).textContent="";
  for(const key of ["healthFill","xpFill","weekFill","milestoneFill"])$(key).style.width="0%";
- $("healthTrack").setAttribute("aria-valuenow","0");$("levelTrack").setAttribute("aria-valuenow","0");$("levelProgressFill").style.width="0%";for(const id of ["rankTitle","dailyQuestState","questPathStatus","questMainTitle","questMainDetail","questMainMark","questBonusDetail","questBonusMark","questChestDetail","questChestMark","campaignCountdown"])$(id).textContent="";$("raceCountdown").textContent="";$("raceGapText").textContent="";$("raceGap").hidden=true;raceStateKey="";racePrior=null;return}
+ $("healthTrack").setAttribute("aria-valuenow","0");$("levelTrack").setAttribute("aria-valuenow","0");$("levelProgressFill").style.width="0%";for(const id of ["rankTitle","dailyQuestState","questPathStatus","questMainTitle","questMainDetail","questMainMark","questBonusDetail","questBonusMark","questChestDetail","questChestMark","campaignCountdown"])$(id).textContent="";$("raceCountdown").textContent="";$("raceGapText").textContent="";$("raceGap").hidden=true;raceStateKey="";racePrior=null;raceFullHtml="";raceFullCount=0;$("viewMoreRace").hidden=true;$("rewardNavDot").hidden=true;$("progressLevel").textContent="";$("progressRank").textContent="";$("progressLifetime").textContent="";$("progressLevelFill").style.width="0%";return}
  const w=current(),r=dailyResult(w,today),wr=fairWeekResult(w,currentFrequency(w),approvedPlan()),records=allWeeks(),allxp=lifetime(),level=levelFor(allxp),s=dailyStreak(records,today),dayList=weekDays(week);
  if(!dayList.includes(loggingDate)||loggingDate>today)loggingDate=today;
  const rest=w.dayStates?.[loggingDate]==="rest",remaining=remainingDays(w,today).length,selected=dayEntry(w,loggingDate),sc=dailyResult(w,loggingDate);
- $("todayDate").textContent=formatDay(today,{weekday:"long",month:"short",day:"numeric"})+" · Resets at midnight";
+ $("todayDate").textContent=formatDay(today,{weekday:"short",month:"short",day:"numeric"})+" · Resets at midnight";
  $("greeting").textContent=profile.name==="You"?"Small steps. Stronger together.":"Good to see you, "+profile.name+".";
  $("myName").textContent=profile.name;$("myAvatarBtn").innerHTML=avatarMarkup(profile.avatar,profile.name);setCosmetic($("myAvatarBtn"),myCosmetics());$("healthNumber").innerHTML=fmt(r.base)+"<span>%</span>";
  $("bonusLabel").textContent="+"+r.bonus+" bonus";$("bonusLabel").hidden=!r.bonus;$("healthFill").style.width=r.base+"%";$("healthTrack").setAttribute("aria-valuenow",r.base);$("healthTrack").setAttribute("data-stage",r.complete?"complete":r.base>=60?"strong":r.base>=25?"building":"start");
  $("healthCaption").textContent=r.complete?(r.bonus?"Daily quest + bonus complete!":"Daily quest complete!"):(r.done+" of "+dayEntry(w,today).plan.length+" daily goals complete");
  $("memberHero").classList.toggle("quest-complete",r.complete);
- $("levelNumber").textContent=level;const rank=rankFor(level);$("rankTitle").textContent=rank.name;$("rankTitle").setAttribute("data-tone",rank.tone);$("rankTitle").setAttribute("aria-label",rank.name+" — view your rank journey");$("xpLabel").textContent=fmt(r.total)+"/120 XP";$("xpFill").style.width=(r.total/DAILY_MAX*100)+"%";$("xpNext").textContent=fmt(allxp)+" lifetime XP · "+fmt(100-allxp%100)+" to level "+(level+1);$("levelProgressFill").style.width=(allxp%100)+"%";$("levelTrack").setAttribute("aria-valuenow",allxp%100);$("levelTrack").setAttribute("aria-valuetext",fmt(100-allxp%100)+" XP to level "+(level+1));
+ $("levelNumber").textContent=level;const rank=rankFor(level);$("rankTitle").textContent=rank.name;$("rankTitle").setAttribute("data-tone",rank.tone);$("rankTitle").setAttribute("aria-label",rank.name+" — view your rank journey");$("xpLabel").textContent=fmt(r.total)+"/120 XP";$("xpFill").style.width=(r.total/DAILY_MAX*100)+"%";$("xpNext").textContent=fmt(allxp)+" lifetime XP · "+fmt(100-allxp%100)+" to level "+(level+1);$("levelProgressFill").style.width=(allxp%100)+"%";$("levelTrack").setAttribute("aria-valuenow",allxp%100);$("levelTrack").setAttribute("aria-valuetext",fmt(100-allxp%100)+" XP to level "+(level+1));$("progressLevel").textContent=level;$("progressRank").textContent=rank.name;$("progressLifetime").textContent=fmt(allxp)+" lifetime XP";$("progressLevelFill").style.width=(allxp%100)+"%";$("progressCompetitionBtn").textContent=room?"Competition history":"Join or create a competition";
  $("editGoals").textContent=w.planLock||approvedPlan()?"Locked 🔒":"Edit";
  $("logDateLabel").textContent=(loggingDate===today?"Logging today":formatDay(loggingDate,{weekday:"long",month:"short",day:"numeric"}))+(rest?" • Rest day":"");
  $("workoutList").innerHTML=selected.plan.map(g=>{
   const amount=dailyAmount(w,loggingDate,g),logged=amount,done=amount>=g.target;
-  const check=g.unit==="check"?'<button class="check" data-goal="'+esc(g.id)+'" data-action="check" aria-label="'+esc((logged?"Undo ":"Log ")+g.name+" for selected day")+'" aria-pressed="'+!!logged+'" '+(rest&&!logged?'disabled':'')+'>'+(logged?"✓":"")+'</button>':'<button type="button" class="check" data-goal="'+esc(g.id)+'" data-action="check" aria-pressed="'+done+'" aria-label="'+esc((done?"Uncheck ":"Complete ")+g.name)+'" '+(rest&&!done?'disabled':'')+'>'+(done?"✓":"")+'</button>';
-  return '<div class="workout-row '+(done?'done':'')+'">'+check+'<div class="workout-info"><strong title="'+esc(g.name)+'">'+esc(g.name)+'</strong><small>'+workoutSummary(g,w,loggingDate)+'</small></div>'+(g.unit==="check"?"":'<div class="stepper"><button data-goal="'+esc(g.id)+'" data-action="minus" aria-label="Remove '+esc(g.step)+' from '+esc(g.name)+'" '+(!logged?'disabled':'')+'>−</button><button type="button" class="interval-btn" data-goal="'+esc(g.id)+'" data-action="interval" aria-label="Change '+esc(g.name)+' interval" title="Change amount per tap">'+esc(g.step)+'<span aria-hidden="true" class="interval-caret">▾</span></button><button data-goal="'+esc(g.id)+'" data-action="plus" aria-label="Add '+esc(g.step)+' to '+esc(g.name)+'" '+(rest?'disabled':'')+'>+</button></div>')+'</div>';
+  const pc=done?100:Math.min(99,Math.max(0,Math.floor(100*amount/g.target)));
+  const unavailable=rest&&(g.unit==="check"?!logged:!done);
+  const label=(done?"Uncheck ":g.unit==="check"?"Log ":"Complete ")+g.name+" for selected day";
+  const pctLabel=amount>0&&pc===0?"&lt;1%":pc+"%";
+  const ring='<button type="button" class="check workout-ring" data-goal="'+esc(g.id)+'" data-action="check" aria-label="'+esc(label)+'" aria-pressed="'+done+'" title="'+esc(label)+'" style="--goal-pct:'+pc+'%" '+(unavailable?'disabled':'')+'><span class="ring-inner"><strong>'+pctLabel+'</strong><small>'+(done?'✓':'Check')+'</small></span></button>';
+  const stepper=g.unit==="check"?'<span class="check-only-hint">'+(done?"Tap circle to undo":"Tap circle to log")+'</span>':'<div class="stepper"><button type="button" data-goal="'+esc(g.id)+'" data-action="minus" aria-label="Remove '+esc(g.step)+' from '+esc(g.name)+'" '+(!logged?'disabled':'')+'>−</button><button type="button" class="interval-btn" data-goal="'+esc(g.id)+'" data-action="interval" aria-label="Change '+esc(g.name)+' interval" title="Change amount per tap">'+esc(g.step)+'<span aria-hidden="true" class="interval-caret">▾</span></button><button type="button" data-goal="'+esc(g.id)+'" data-action="plus" aria-label="Add '+esc(g.step)+' to '+esc(g.name)+'" '+(rest?'disabled':'')+'>+</button></div>';
+  return '<div class="workout-row workout-card '+(done?'done':'')+'"><div class="workout-card-main">'+ring+'<div class="workout-info"><strong title="'+esc(g.name)+'">'+esc(g.name)+'</strong><small>'+workoutSummary(g,w,loggingDate)+'</small></div></div>'+stepper+'</div>';
+
  }).join("");
  $("workoutFoot").innerHTML='<span class="subtle">'+(rest?"Recovery day • no activity required":sc.done+" / "+selected.plan.length+" workouts complete")+'</span><button class="text-btn" id="restToggle">'+(rest?"Make workout day":"Manage day")+'</button>';
  $("restToggle").onclick=()=>dayDialog(loggingDate);$("undoWorkoutBtn").hidden=w.lastAction?.date!==loggingDate;
@@ -164,13 +180,13 @@ function render(){const visible=signedIn();
  $("weekScheduleNote").textContent="Tap any day to log or rest. Moving rest days never erases progress.";
  $("challengeName").textContent=room?.challenge||"Consistency challenge";
  const a=agreements[user.uid],pending=a&&!a.approved;
- $("agreementBtn").hidden=!room;
+ $("agreementBtn").hidden=!room||!!a?.approved&&!Object.values(agreements).some(x=>x.uid!==user.uid&&!x.approved);
  $("agreementBtn").classList.toggle("approved",!!a?.approved&&!pending);
  $("agreementBtn").textContent=!agreementsReady?"Loading goal agreements…":!a?"🔒 Agree on daily goals ›":pending?"⏳ Goals awaiting approval ›":"✓ Workouts locked this week ›";
  const awaiting=Object.values(agreements).filter(x=>x.uid!==user.uid&&!x.approved).length;
  if(awaiting)$("agreementBtn").textContent+=" • "+awaiting+" to review";
  renderWeeklyRace(wr);
- $("competitionAction").textContent=room?"Competition & results":"Invite a competitor";
+ $("competitionAction").textContent=room?"Competition & results":"Invite a competitor";$("roomBtn").textContent=room?"⚙":"Invite";$("roomBtn").setAttribute("aria-label",room?"Competition settings":"Invite a competitor");$("roomBtn").setAttribute("data-room",String(!!room));
  const prev=previousCompetitionResult(),winners=prev.winners;
  $("championLabel").hidden=!room||!winners.length;$("championLabel").textContent=winners.length?"🏆 Last week: "+(winners.length>1?"Shared victory • ":"")+winners.map(x=>x.name).join(" & ")+" ›":"";
  $("streak").textContent=s+" "+(s===1?"day":"days");
@@ -303,8 +319,15 @@ function avatarEditor(){if(!writable())return;let prefs=validPrefs(profile.avata
  $("avatarUpload").onchange=async e=>{const input=e.target,epoch=accountEpoch;try{const next=await photoAvatar(input.files[0]);if(activeDialog==="avatar"&&input.isConnected&&epoch===accountEpoch){image=next;preview()}}catch(e){toast(e.message)}};
  $("openLocker").onclick=()=>rewardsDialog();$("saveAvatar").onclick=async()=>{if(await saveProfile({...profile,avatar:image,avatarPrefs:prefs})){close();toast("Avatar saved.")}};if(!image)create();
 }
-$("progressNav").onclick=()=>{$("streakBtn").click()};$("myAvatarBtn").onclick=avatarEditor;$("avatarEditText").onclick=avatarEditor;
-$("settingsBtn").onclick=settings;
+$("homeNav").onclick=()=>navigatePage("home");$("rewardsNav").onclick=()=>navigatePage("rewards");$("progressNav").onclick=()=>navigatePage("progress");$("myAvatarBtn").onclick=avatarEditor;$("avatarEditText").onclick=avatarEditor;
+function settingsHub(){
+ if(!writable())return;
+ show("Settings",'<div class="settings-hub"><button id="settingsProfile" class="button outline">Profile & preferences</button><button id="settingsGoals" class="button outline">Edit daily workouts</button><button id="settingsFrequency" class="button outline">Weekly workout days</button>'+(room?'<button id="settingsApprovals" class="button outline">Workout approvals</button>':'')+'<button id="settingsCompetition" class="button outline">Competition & invites</button><button id="settingsReminders" class="button outline">Reminders</button><button id="settingsAccount" class="button outline">Account / sign out</button></div>',"settingsHub");
+ $("settingsProfile").onclick=settings;$("settingsGoals").onclick=goalEditor;$("settingsFrequency").onclick=frequencyDialog;
+ if(room)$("settingsApprovals").onclick=agreementDialog;
+ $("settingsCompetition").onclick=roomDialog;$("settingsReminders").onclick=reminders;$("settingsAccount").onclick=()=>account();
+}
+$("settingsBtn").onclick=settingsHub;
 function bonusDialog(){
  if(!writable())return;const date=loggingDate,w=current(),d=dayEntry(w,date),r=dailyResult(w,date),done=new Set(d.bonusIds||[]);
  const options=[["mobility","Gentle mobility","Record a comfortable mobility activity."],["recovery","Recovery check-in","Complete your planned recovery or rest routine."],["tomorrow","Plan tomorrow","Prepare a realistic activity or recovery plan."],["custom",profile.bonus||"Personal challenge","Complete your own comfortable planned activity."]];
@@ -531,7 +554,7 @@ $("roomBtn").onclick=roomDialog;$("competitionAction").onclick=roomDialog;
 // These records never change XP, attendance, goal approval, or competition points.
 function renderGameRewards(){
  const records=allWeeks(),n=chestCount(records),ready=availableChests(records,today),claimed=current().chests?.[today]===true,r=dailyResult(current(),today);
- $("rewardBtn").setAttribute("data-ready",String(ready.length>0));
+ $("rewardBtn").setAttribute("data-ready",String(ready.length>0));$("rewardNavDot").hidden=ready.length===0;
  $("chestTitle").textContent=ready.includes(today)?"Daily chest ready!":ready.length?ready.length+" reward "+(ready.length===1?"chest":"chests")+" ready":claimed?"Daily chest collected":"Daily reward chest";
  $("chestHint").textContent=ready.length?"Open your reward · "+n+" collected":claimed?"View your unlocked cosmetics":r.done+" of "+dayEntry(current(),today).plan.length+" workouts complete · Locker";
  $("soundBtn").setAttribute("aria-pressed",String(gameSound()));
@@ -655,7 +678,7 @@ function raceCountdownText(key,now=Date.now()){
  return d?d+"d "+h+"h "+String(m).padStart(2,"0")+"m":h?h+"h "+String(m).padStart(2,"0")+"m":m+"m";
 }
 function renderRaceCountdown(){
- if(signedIn())$("raceCountdown").textContent=raceCountdownText(week);
+ if(signedIn()){const label=raceCountdownText(week);$("raceCountdown").textContent=label;if(activeDialog==="raceAll"&&$("allRaceCountdown"))$("allRaceCountdown").textContent=label;}
 }
 function raceRow(person,options={}){
  const me=person.uid===user.uid,name=me?profile.name:person.name||"Competitor";
@@ -665,7 +688,7 @@ function raceRow(person,options={}){
  const rank=solo||privateScore||pending?"•":lead?"♛":person.place||"•";
  const avatar=avatarMarkup(me?profile.avatar:roomAvatars[person.uid],name);
  const cosmetics=me?cosmeticAttrs(myCosmetics()):"";
- const body=known?'<div class="race-meter-line"><div class="race-meter" role="progressbar" aria-label="'+esc(name+' weekly workout completion')+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+score.percent+'"><i style="width:'+score.percent+'%"></i></div><strong class="race-percent">'+score.percent+'%</strong></div><div class="race-meta"><span class="race-progress-label">'+(complete?'<span class="race-cleared-icon" aria-hidden="true">✦</span> Weekly quest cleared':(100-score.percent)+'% remaining')+'</span><span class="race-bonus">+'+fmt(score.bonus)+' bonus XP</span></div>':'<div class="race-pending-line">'+esc(pending)+'</div>';
+ const body=known?'<div class="race-meter-line"><div class="race-meter" role="progressbar" aria-label="'+esc(name+' weekly workout completion')+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+score.percent+'"><i style="width:'+score.percent+'%"></i></div><strong class="race-percent">'+score.percent+'%</strong></div><div class="race-meta"><span class="race-progress-label">'+(complete?'<span class="race-cleared-icon" aria-hidden="true">✦</span> Weekly quest cleared':(score.base===0?'Not started':(100-score.percent)+'% remaining'))+'</span><span class="race-bonus">+'+fmt(score.bonus)+' bonus XP</span></div>':'<div class="race-pending-line">'+esc(pending)+'</div>';
  const points=known?fmt(score.points)+' pts':"—";
  return '<div class="race-row'+(lead?' leader':'')+(complete?' cleared':'')+(options.newClear?' newly-cleared':'')+(privateScore?' private-score':'')+(pending&&!known?' pending-score':'')+'"><div class="race-row-top"><span class="race-place" aria-label="'+esc(solo?'Solo':pending||privateScore?'No shared ranking':lead?'Leader':'Rank '+rank)+'">'+rank+'</span><div class="rank-avatar'+(me?' cosmetic-avatar':'')+'"'+cosmetics+'>'+avatar+'</div><div class="race-name-block"><span class="race-name" title="'+esc(name)+'">'+esc(name)+(me?' (you)':'')+'</span><span class="race-schedule">'+(score?.days?score.days+' workout '+(score.days===1?'day':'days')+'/week':known?'Weekly target':'No shared score yet')+'</span></div><div class="race-score-block"><strong class="race-points"'+(privateScore?' title="Private progress, not ranked"':'')+'>'+points+'</strong>'+(tag?'<span class="race-tag">'+esc(tag)+'</span>':'')+'</div></div>'+body+(privateScore&&pending?'<p class="race-private-note">'+esc(pending)+'</p>':'')+'</div>';
 }
@@ -684,29 +707,42 @@ function renderWeeklyRace(wr){
   }
   return raceRow(person,opts);
  };
- let html="",gap;
+ let entries=[],gap;
+ const add=(p,opts={})=>entries.push({uid:p.uid,markup:row(p,opts)});
  if(!inRoom){
-  html=row(own,{solo:true});gap={tone:"neutral",text:"Your personal weekly target. Invite someone to race together."};
+  add(own,{solo:true});gap={tone:"neutral",text:"Invite someone to race together."};
  }else{
-  html=ranked.map(x=>row(x)).join("");
-  if(!ranked.some(x=>x.uid===user.uid))html+=row(own,{privateScore:true,pending:pendingSelf});
+  ranked.forEach(x=>add(x));
+  if(!ranked.some(x=>x.uid===user.uid))add(own,{privateScore:true,pending:pendingSelf});
   if(room){
-   // Pending members have names from their existing room agreement; no private records or emails are exposed.
    const known=new Set(ranked.map(x=>x.uid));known.add(user.uid);
    const pendingPeers=Object.values(agreements).filter(x=>x.uid&&!known.has(x.uid)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
-   html+=pendingPeers.map(x=>row(x,{known:false,pending:!x.approved?"Awaiting workout approval":!commitmentsReady?"Loading weekly workout days":!commitments[x.uid]?"Waiting for weekly workout days":"Awaiting shared score"})).join("");
+   pendingPeers.forEach(x=>add(x,{known:false,pending:!x.approved?"Awaiting workout approval":!commitmentsReady?"Loading weekly workout days":!commitments[x.uid]?"Waiting for weekly workout days":"Awaiting shared score"}));
   }
   gap=scoreStatus==="unavailable"?{tone:"pending",text:"Shared race is temporarily unavailable."}:!room||scoreStatus!=="ready"||!agreementsReady?{tone:"pending",text:"Loading the shared race…"}:raceGapInfo(ranked,user.uid);
  }
  racePrior=currentClear;
+ raceFullCount=entries.length;
+ raceFullHtml=entries.map(x=>x.markup).join("");
+ const preview=[entries.find(x=>x.uid===user.uid),entries.find(x=>x.uid!==user.uid)].filter(Boolean);
+ const html=preview.map(x=>x.markup).join("");
  const list=$("rankList");
  if(list.innerHTML!==html)list.innerHTML=html;
+ const more=$("viewMoreRace");
+ more.hidden=entries.length<=preview.length;
+ more.textContent="View more competitors ("+Math.max(0,entries.length-preview.length)+") ›";
+ if(activeDialog==="raceAll"&&dialog.open&&$("allRaceList")&&$("allRaceList").innerHTML!==raceFullHtml)$("allRaceList").innerHTML=raceFullHtml;
  $("raceGap").setAttribute("data-tone",gap.tone);$("raceGap").hidden=false;
  $("raceGapText").textContent=gap.text;
  renderRaceCountdown();
 }
 // V15: a read-only game HUD and rank journey. Derive everything from the same
 // daily quest, lifetime XP, chest claims and weekly schedule already in V14.
+function fullRaceDialog(){
+ if(!writable())return;
+ show("Weekly quest race",'<div class="race-modal-head"><span>Workout completion · bonus XP separate</span><strong id="allRaceCountdown">'+esc(raceCountdownText(week))+'</strong></div><div id="allRaceList" class="rank-list race-list all-race-list">'+raceFullHtml+'</div><p class="form-note">Leaderboard order includes bonus points. Workout completion reflects each approved weekly commitment.</p>',"raceAll");
+}
+$("viewMoreRace").onclick=fullRaceDialog;
 function renderQuestHUD(w,r,records,dayList){
  const isRest=w.dayStates?.[today]==="rest",claimed=w.chests?.[today]===true;
  const mainState=isRest?"rest":r.complete?"done":r.base>0?"active":"waiting";
@@ -730,7 +766,7 @@ function renderQuestHUD(w,r,records,dayList){
 $("questMainBtn").onclick=()=>{
  if(!writable())return;
  if(current().dayStates?.[today]==="rest"){dayDialog(today);return}
- loggingDate=today;render();
+ loggingDate=today;navigatePage("home");
  const panel=$("workoutList");panel?.scrollIntoView?.({block:"start",behavior:"auto"});
 };
 $("questBonusBtn").onclick=()=>{if(writable()){loggingDate=today;render();bonusDialog()}};
@@ -749,5 +785,9 @@ function rankJourney(){
  $("journeyLocker").onclick=()=>rewardsDialog();
 }
 $("rankTitle").onclick=rankJourney;
+$("progressRankBtn").onclick=rankJourney;
+$("rewardsAvatarBtn").onclick=avatarEditor;
+$("progressCompetitionBtn").onclick=()=>room?competitionHistory():roomDialog();
+$("progressPointsBtn").onclick=()=>$("howBtn").click();
 
 render();setupFirebase();setInterval(updateClock,15000);window.addEventListener("focus",updateClock);
