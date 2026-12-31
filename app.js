@@ -44,7 +44,7 @@ function rewardFeedback(before,after,xpBefore,goalComplete=false,bonusClaim=fals
  box.className="game-feedback"+(level||quest||bonus?" major":goal?" complete":delta<0?" adjust":"");box.hidden=false;pulse(box,"replay");
  if(delta>0){
   const f=$("xpFloat");f.textContent="+"+fmt(delta)+" XP";f.className="xp-float"+(levelUp||questComplete||bonusClaim?" special":"");f.hidden=false;pulse(f,"fly");
-  clearTimeout(floatTimer);floatTimer=setTimeout(()=>f.hidden=true,1150);pulse($("healthTrack"),"reward-pulse");pulse($("levelNumber")?.parentElement,"reward-pulse");
+  clearTimeout(floatTimer);floatTimer=setTimeout(()=>f.hidden=true,1150);pulse($("healthTrack"),"reward-pulse");pulse($("levelNumber")?.parentElement,"reward-pulse");pulse($("playerHud"),"reward-pulse");
  }
  if(delta>=0)play(levelUp?"level":questComplete?"quest":combo?"combo":bonusClaim?"bonus":goalComplete?"goal":"xp");
  clearTimeout(rewardTimer);rewardTimer=setTimeout(clearReward,level||quest||bonus?3600:2000);
@@ -131,7 +131,7 @@ function render(){const visible=signedIn();
  if(!visible){clearReward();$("agreementBtn").hidden=true;$("undoWorkoutBtn").hidden=true;$("frequencySummary").textContent="";$("trainingDaysBtn").textContent="Set days";$("greeting").textContent="Small steps. Stronger together.";$("reminderBanner").hidden=true;
  for(const key of ["workoutList","workoutFoot","rankList","weekDots","myAvatarBtn","partnerAvatar","healthNumber","partnerNumber","myName","partnerName","healthCaption","partnerCaption","levelNumber","xpLabel","weeklyPoints","challengeName","streak","milestone","milestoneSub","bonusStatus","bonusLabel","xpNext","bonusHint","championLabel","logDateLabel","weekScheduleNote"])$(key).textContent="";
  for(const key of ["healthFill","partnerFill","xpFill","weekFill","milestoneFill"])$(key).style.width="0%";
- $("healthTrack").setAttribute("aria-valuenow","0");return}
+ $("healthTrack").setAttribute("aria-valuenow","0");$("levelTrack").setAttribute("aria-valuenow","0");$("levelProgressFill").style.width="0%";for(const id of ["rankTitle","dailyQuestState","questPathStatus","questMainTitle","questMainDetail","questMainMark","questBonusDetail","questBonusMark","questChestDetail","questChestMark","campaignCountdown"])$(id).textContent="";return}
  const w=current(),r=dailyResult(w,today),wr=fairWeekResult(w,currentFrequency(w),approvedPlan()),records=allWeeks(),allxp=lifetime(),level=levelFor(allxp),s=dailyStreak(records,today),dayList=weekDays(week);
  if(!dayList.includes(loggingDate)||loggingDate>today)loggingDate=today;
  const rest=w.dayStates?.[loggingDate]==="rest",remaining=remainingDays(w,today).length,selected=dayEntry(w,loggingDate),sc=dailyResult(w,loggingDate);
@@ -141,7 +141,7 @@ function render(){const visible=signedIn();
  $("bonusLabel").textContent="+"+r.bonus+" bonus";$("bonusLabel").hidden=!r.bonus;$("healthFill").style.width=r.base+"%";$("healthTrack").setAttribute("aria-valuenow",r.base);$("healthTrack").setAttribute("data-stage",r.complete?"complete":r.base>=60?"strong":r.base>=25?"building":"start");
  $("healthCaption").textContent=r.complete?(r.bonus?"Daily quest + bonus complete!":"Daily quest complete!"):(r.done+" of "+dayEntry(w,today).plan.length+" daily goals complete");
  $("memberHero").classList.toggle("quest-complete",r.complete);
- $("levelNumber").textContent=level;const rank=rankFor(level);$("rankTitle").textContent=rank.name;$("rankTitle").setAttribute("data-tone",rank.tone);$("xpLabel").textContent=fmt(r.total)+"/120 XP";$("xpFill").style.width=(r.total/DAILY_MAX*100)+"%";$("xpNext").textContent=fmt(allxp)+" lifetime XP · "+fmt(100-allxp%100)+" to level "+(level+1);
+ $("levelNumber").textContent=level;const rank=rankFor(level);$("rankTitle").textContent=rank.name;$("rankTitle").setAttribute("data-tone",rank.tone);$("rankTitle").setAttribute("aria-label",rank.name+" — view your rank journey");$("xpLabel").textContent=fmt(r.total)+"/120 XP";$("xpFill").style.width=(r.total/DAILY_MAX*100)+"%";$("xpNext").textContent=fmt(allxp)+" lifetime XP · "+fmt(100-allxp%100)+" to level "+(level+1);$("levelProgressFill").style.width=(allxp%100)+"%";$("levelTrack").setAttribute("aria-valuenow",allxp%100);$("levelTrack").setAttribute("aria-valuetext",fmt(100-allxp%100)+" XP to level "+(level+1));
  $("editGoals").textContent=w.planLock||approvedPlan()?"Locked 🔒":"Edit";
  $("logDateLabel").textContent=(loggingDate===today?"Logging today":formatDay(loggingDate,{weekday:"long",month:"short",day:"numeric"}))+(rest?" • Rest day":"");
  $("workoutList").innerHTML=selected.plan.map(g=>{
@@ -158,7 +158,7 @@ function render(){const visible=signedIn();
  $("weekDots").innerHTML=dayList.map((date,i)=>{
   const state=w.dayStates?.[date]||"workout",dr=dailyResult(w,date),logged=dr.total>0;
   const cls=state==="rest"?"rest-day":state==="done"||dr.complete?"completed":logged?"partial":"";
-  return '<button type="button" class="day-dot '+cls+(date===today?" today":"")+(date===loggingDate?" selected-day":"")+'" data-date="'+date+'" aria-label="'+esc(formatDay(date,{weekday:"long",month:"short",day:"numeric"})+": "+(state==="rest"?"rest":state==="done"||dr.complete?"completed":"planned workout")+". Manage day")+'"><i>'+(state==="rest"?"☾":"")+'</i>'+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][i]+'</button>';
+  return '<button type="button" class="day-dot '+cls+(date===today?" today":"")+(date===loggingDate?" selected-day":"")+'" data-date="'+date+'" aria-label="'+esc(formatDay(date,{weekday:"long",month:"short",day:"numeric"})+": "+(state==="rest"?"rest":state==="done"||dr.complete?"completed":"planned workout")+". Manage day")+'"><i>'+(state==="rest"?"☾":cls==="completed"?"✓":cls==="partial"?"•":i===6?"⚑":"·")+'</i>'+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][i]+'</button>';
  }).join("");
  $("weekScheduleNote").textContent="Tap any day to log or rest. Moving rest days never erases progress.";
  $("challengeName").textContent=room?.challenge||"Consistency challenge";
@@ -180,7 +180,7 @@ function render(){const visible=signedIn();
  const completed=Object.values(records).flatMap(x=>weekDays(x.week).filter(d=>d<=today).map(d=>dailyResult(x,d))).filter(x=>x.complete).length,next=[1,7,30,100,365].find(n=>n>completed);
  $("milestone").textContent=next===1?"First day":next?next+" successful days":"365-day champion";$("milestoneSub").textContent=next?completed+" / "+next+" days complete":"Milestone achieved";$("milestoneFill").style.width=(next?Math.round(100*completed/next):100)+"%";
  $("bonusStatus").textContent=sc.bonus?"+"+sc.bonus+" / 20 XP":"+20 XP available";$("bonusHint").textContent=sc.bonus===20?"Daily bonus complete":loggingDate===today?"Choose bonus challenges":"Edit "+formatDay(loggingDate,{weekday:"short"})+" challenges";$("bonusBtn").classList.toggle("reward-ready",sc.bonus<20);$("bonusBtn").classList.toggle("reward-earned",sc.bonus===20);
- renderGameRewards();maybeVictory();checkReminder();
+ renderGameRewards();renderQuestHUD(w,r,records,dayList);maybeVictory();checkReminder();
 }
 function dayDialog(date){
  if(!writable()||!weekDays(week).includes(date))return;
@@ -608,5 +608,50 @@ $("victoryDialog").addEventListener("close",()=>{
  if(shown&&signedIn()&&shown.uid===user.uid&&shown.epoch===accountEpoch&&profile.seenVictoryKey!==shown.key)void saveProfile({...profile,seenVictoryKey:shown.key});
 });
 dialog.addEventListener("close",()=>maybeVictory());
+
+// V15: a read-only game HUD and rank journey. Derive everything from the same
+// daily quest, lifetime XP, chest claims and weekly schedule already in V14.
+function renderQuestHUD(w,r,records,dayList){
+ const isRest=w.dayStates?.[today]==="rest",claimed=w.chests?.[today]===true;
+ const mainState=isRest?"rest":r.complete?"done":r.base>0?"active":"waiting";
+ const bonusState=r.bonus===20?"done":r.bonus>0?"active":"waiting";
+ const chestState=claimed?"done":r.complete?"ready":"locked";
+ const plan=dayEntry(w,today).plan,daysLeft=Math.max(0,6-dayList.indexOf(today));
+ $("dailyQuestState").textContent=isRest?"☾ Recovery day · Rest is part of the quest":r.complete?"✦ Main quest cleared":r.base>0?"✦ Quest in progress":"✦ Ready for your next quest";
+ $("questPathStatus").textContent=isRest?"Recovery":r.complete?"Main cleared":"Today";
+ $("questMainBtn").setAttribute("data-state",mainState);
+ $("questMainTitle").textContent=isRest?"Recovery day":"Main quest";
+ $("questMainDetail").textContent=isRest?"Manage your day":r.done+" / "+plan.length+" goals";
+ $("questMainMark").textContent=isRest?"☾":r.complete?"✓":"›";
+ $("questBonusBtn").setAttribute("data-state",bonusState);
+ $("questBonusDetail").textContent=r.bonus+" / 20 XP · optional";
+ $("questBonusMark").textContent=r.bonus===20?"✓":"›";
+ $("questChestBtn").setAttribute("data-state",chestState);
+ $("questChestDetail").textContent=claimed?"Collected · locker":r.complete?"Ready to open":"Complete main quest";
+ $("questChestMark").textContent=claimed?"✓":r.complete?"✦":"›";
+ $("campaignCountdown").textContent=daysLeft===0?"Final day":daysLeft+" "+(daysLeft===1?"day":"days")+" to Saturday";
+}
+$("questMainBtn").onclick=()=>{
+ if(!writable())return;
+ if(current().dayStates?.[today]==="rest"){dayDialog(today);return}
+ loggingDate=today;render();
+ const panel=$("workoutList");panel?.scrollIntoView?.({block:"start",behavior:"auto"});
+};
+$("questBonusBtn").onclick=()=>{if(writable()){loggingDate=today;render();bonusDialog()}};
+$("questChestBtn").onclick=()=>rewardsDialog();
+const rankGlyphs=["✦","⚔","⛨","♛","❖","✧","★","✺"];
+function rankJourney(){
+ if(!writable())return;
+ const xp=lifetime(),level=levelFor(xp),rank=rankFor(level),next=RANK_TIERS.find(x=>x.at>level),n=RANK_TIERS.indexOf(rank);
+ const toRank=next?Math.max(0,(next.at-1)*100-xp):0;
+ const pct=next?Math.min(100,Math.max(0,(xp-(rank.at-1)*100)/((next.at-rank.at)*100)*100)):100;
+ const ranks=RANK_TIERS.map((tier,i)=>{
+  const reached=level>=tier.at,current=tier.name===rank.name;
+  return '<div class="rank-journey-item '+(current?'current':reached?'unlocked':'locked')+'"><span class="rank-medallion" data-tone="'+esc(tier.tone)+'" aria-hidden="true">'+rankGlyphs[i]+'</span><div><strong>'+esc(tier.name)+'</strong><small>Level '+tier.at+'</small></div><span class="rank-journey-status">'+(current?'Current':reached?'✓ Earned':'Locked')+'</span></div>';
+ }).join("");
+ show("Your rank journey",'<div class="journey-hero"><span class="rank-medallion large" data-tone="'+esc(rank.tone)+'" aria-hidden="true">'+rankGlyphs[n]+'</span><div><h3>'+esc(rank.name)+' · Level '+level+'</h3><p>'+fmt(xp)+' lifetime XP</p><div class="journey-meter" aria-hidden="true"><i style="width:'+pct+'%"></i></div><small>'+(next?fmt(toRank)+' XP to '+esc(next.name)+' (level '+next.at+')':'Highest title unlocked')+'</small></div></div><div class="rank-journey-list">'+ranks+'</div><p class="form-note">Ranks celebrate existing XP. They do not change the weekly score or require extra workouts.</p><button id="journeyLocker" class="button primary" type="button">Open rewards locker</button>',"journey");
+ $("journeyLocker").onclick=()=>rewardsDialog();
+}
+$("rankTitle").onclick=rankJourney;
 
 render();setupFirebase();setInterval(updateClock,15000);window.addEventListener("focus",updateClock);

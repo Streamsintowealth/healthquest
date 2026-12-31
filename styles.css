@@ -763,3 +763,180 @@ button:active:not(:disabled){filter:brightness(.94)}
 .victory-sparks i:nth-child(8){--x:169px;--y:135px;--twist:-350deg;--spark:#7de2bc;--delay:.14s}
 @keyframes victory-confetti{0%{opacity:0;transform:translate(-50%,-50%) scale(.35)}15%{opacity:1}60%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--twist)) scale(.85)}}
 @media(prefers-reduced-motion:reduce){.victory-sparks{display:none}}
+
+/* V15 — Game lobby / HUD. Existing palette, workouts, controls and account flow stay intact. */
+.game-brandmark{background:linear-gradient(145deg,#7563ff,#4430e9 68%,#3524b9);border:1px solid #a89aff;box-shadow:inset 0 2px 1px #ffffff50,0 3px 8px #4931db39}
+.game-brandmark>span{color:white!important;text-shadow:0 2px 2px #2e1680}
+.landing-tagline{max-width:345px}
+.landing-features{gap:8px}
+.landing-features span{display:inline-flex;align-items:center;gap:5px;border-radius:9px;border:1px solid #e5e0fd;background:linear-gradient(130deg,#f7f5ff,#ede9ff);padding:7px 9px;font-weight:800}
+.landing-features i{font-style:normal;color:#5542d7;font-size:13px}
+.sign-in-gate .primary{background:linear-gradient(135deg,#6550ff,#4330d7);border:1px solid #7865ff;box-shadow:0 5px 0 #3221ab,0 8px 18px #4430e92d;font-weight:850}
+.sign-in-gate .primary:active{transform:translateY(2px);box-shadow:0 3px 0 #3221ab}
+.public-landing:after{background-image:linear-gradient(0deg,#14163b62,#15183b05),url("assets/hero-v8.webp")}
+.hero{border:1px solid #5b54a361;background:radial-gradient(ellipse at 7% 5%,#342c69 0%,#171b42 44%,#121833 100%);box-shadow:0 7px 22px #181b4a33,0 0 0 1px #af9ffd1c;isolation:isolate}
+.hero-photo{left:53%;background-image:linear-gradient(90deg,#191c44 1%,#191c44cb 26%,#171b4752 65%,#12183343 100%),url("assets/hero-v8.webp")}
+.hero-inner{grid-template-columns:minmax(0,1fr) minmax(0,1.03fr) minmax(0,.9fr);gap:24px;padding:23px 28px;min-height:209px}
+.quest-kicker{display:flex;align-items:center;gap:5px;color:#d8c8ff;font-size:10px;letter-spacing:1.65px;font-weight:850;margin-bottom:6px}
+.quest-kicker span:first-child{color:#ffdc83;font-size:14px;line-height:1}
+.hero-copy h1{font-size:clamp(25px,2.8vw,40px)}
+.player-hud{display:flex;align-items:center;gap:11px;margin-top:12px;min-width:0;max-width:365px}
+.hero .player-hud .level-shield{width:64px;height:71px;flex:0 0 64px;max-width:none;margin:0;padding:6px 3px 7px;gap:2px;justify-content:center;display:flex;flex-direction:column;align-items:center;background:linear-gradient(130deg,#8166ef 0%,#4533a0 44%,#211c50 100%);border:1px solid #d1b0ff;border-radius:13px 13px 19px 19px;box-shadow:0 0 0 3px #c6aaff20,inset 0 2px 1px #fff4,0 5px 16px #0b092b9c;text-align:center}
+.player-hud .level-shield .level-icon{font-size:15px;margin:0;line-height:1.05;color:#ffe198;text-shadow:0 1px 4px #fdd99460}
+.player-hud .level-shield .level-label{margin:0;letter-spacing:1.5px;font-size:8px;color:#e8dfff;font-weight:750}
+.player-hud .level-shield strong{font-size:26px;line-height:1.03;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 2px 5px #110e51;letter-spacing:-1px;max-width:100%;overflow-wrap:anywhere}
+.player-xp{min-width:0;flex:1;display:grid;gap:4px}
+.player-xp .game-rank{font-size:11px;letter-spacing:.25px;max-width:100%;justify-self:start;margin:0;padding:3px 7px;border-color:#b8a5f891;background:#6550aa70;color:#f6eeff;cursor:pointer;touch-action:manipulation}
+.player-xp .game-rank:after{content:"  ›";margin-left:5px;color:#eddbff}
+.player-xp .game-rank[data-tone="warrior"]{background:#1293764a;border-color:#7de7ca;color:#dbfff0}
+.player-xp .game-rank[data-tone="challenger"]{background:#4277b16b;border-color:#91c6fa;color:#d6f1ff}
+.player-xp .game-rank[data-tone="champion"],.player-xp .game-rank[data-tone="elite"],.player-xp .game-rank[data-tone="master"],.player-xp .game-rank[data-tone="legend"],.player-xp .game-rank[data-tone="immortal"]{border-color:#f0d184;color:#ffedbd;background:#98713460}
+.player-xp .game-rank:hover{box-shadow:0 0 0 2px #c1a8fe3c}
+.level-progress-caption{font-size:10px;color:#d5d2ea;line-height:1.25;overflow-wrap:anywhere;font-weight:650}
+.level-lifetime-track{height:6px;position:relative;border-radius:8px;background:#0a1029a0;border:1px solid #b5a5f24a;overflow:hidden}
+.level-lifetime-track i{display:block;height:100%;width:0;border-radius:5px;position:relative;transition:width .42s ease;background:linear-gradient(90deg,#d6a6ff,#ffe197)}
+.daily-xp-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;color:#dbd7f6;line-height:1.15}
+.daily-xp-row small{font-size:10px}
+.daily-xp-row strong{font-size:10px;color:#f5e9ff;white-space:nowrap;letter-spacing:0}
+.daily-xp-row .xp-track{height:4px;width:30px;flex:1;min-width:20px;margin:0;background:#fff3}
+.daily-xp-row .xp-track i{background:linear-gradient(90deg,#a49aff,#ddd2ff);transition:width .35s ease}
+.player-hud.reward-pulse .level-lifetime-track i:after,.player-hud.reward-pulse .xp-track i:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent,#fff9,transparent);animation:bar-shine .65s ease-out}
+.player-hud .xp-track i{position:relative;overflow:hidden}
+.hero-main .health{padding:13px 16px;border:1px solid #8b8fb86b;border-radius:14px;background:linear-gradient(120deg,#171a3ec9,#111733b8);box-shadow:inset 0 1px 0 #a29df018,0 6px 20px #080d344f;backdrop-filter:blur(4px)}
+.hero-main .score-line{gap:7px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
+.hero-main .score-line strong{font-size:clamp(34px,4.1vw,58px);text-shadow:0 2px 10px #0a102b;color:#fff}
+.hero-main .daily-label{display:flex;align-items:center;gap:4px;font-size:10px;font-weight:850;letter-spacing:1px;white-space:nowrap;color:#dcd6fb}
+.hero-main .daily-label span{color:#fa8ea6;font-size:16px}
+.hero-main .health-track{height:18px;border:1px solid #bec7ef5f;border-radius:7px;background:#090e2a}
+.hero-main .health-track:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#0d15355e calc(10% - 2px) 10%)}
+.hero-main .health-track i{border-radius:5px}
+.hero-main .health-caption{margin-top:8px;font-size:11px;color:#e0e4f7}
+.health-quest-state{color:#bfb5f3;font-size:11px;font-weight:800;margin-top:7px;line-height:1.3}
+.hero.quest-complete .health-quest-state{color:#9af5ca}
+.quest-route{display:grid;min-width:0;gap:5px;align-content:center;position:relative}
+.quest-route-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10px;letter-spacing:1.2px;font-weight:850;color:#f4e6bc;padding:1px 3px 2px}
+.quest-route-head small{font-size:10px;letter-spacing:0;color:#d4d1e8}
+.quest-node{display:flex;align-items:center;gap:8px;min-width:0;width:100%;padding:7px 8px;border-radius:10px;background:#151b3cdb;border:1px solid #8178b96b;text-align:left;color:#f4f1ff;box-shadow:0 2px 7px #0b10274d;touch-action:manipulation}
+.quest-node:hover,.quest-node:focus-visible{border-color:#c1a6ff;background:#33275dda}
+.quest-node-symbol{width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;border-radius:8px;background:linear-gradient(140deg,#785dec,#473aa2);border:1px solid #bc9bff88;color:#fff1cc;font-size:18px;font-weight:850;text-shadow:0 1px 2px #080e3454}
+.quest-bonus-symbol{background:linear-gradient(140deg,#6c53c9,#382f89);color:#ffe8a5}
+.quest-chest-symbol{background:linear-gradient(140deg,#8f6d35,#534226);color:#ffe8a5;border-color:#b99154aa}
+.quest-node-copy{min-width:0;flex:1;display:grid;gap:2px}
+.quest-node-copy strong{font-size:12px;line-height:1.2}
+.quest-node-copy small{font-size:10px;color:#d0cde8;line-height:1.18;overflow-wrap:anywhere}
+.quest-node-status{font-size:16px;font-weight:850;color:#bcb0fb;flex-shrink:0}
+.quest-node[data-state="done"]{background:linear-gradient(125deg,#143e42dc,#18283fdc);border-color:#73d8b68c}
+.quest-node[data-state="done"] .quest-node-symbol{background:linear-gradient(140deg,#168f70,#14614f);border-color:#9ae3c3b8;color:white}
+.quest-node[data-state="done"] .quest-node-status{color:#b1ffdc}
+.quest-node[data-state="active"]{border-color:#c3a8ff;box-shadow:0 0 9px #795efc34}
+.quest-node[data-state="ready"]{background:linear-gradient(110deg,#624c2bee,#272641e9);border-color:#f6d487;box-shadow:0 0 12px #ecca7a40}
+.quest-node[data-state="ready"] .quest-chest-symbol{background:linear-gradient(120deg,#ffdf8d,#c29045);border-color:#ffebbb;color:#704615}
+.quest-node[data-state="ready"] .quest-node-status{color:#ffda86;animation:chest-spark 1.8s ease-in-out 3}
+.quest-node[data-state="rest"]{border-color:#a6b5f68c}
+.quest-node[data-state="rest"] .quest-node-status{color:#ccd7ff}
+@keyframes chest-spark{0%,100%{transform:scale(1)}50%{transform:scale(1.25);text-shadow:0 0 9px #ffdfa1}}
+.mission-heading-icon{display:inline-grid;place-items:center;width:29px;height:29px;border-radius:9px;vertical-align:middle;margin-right:3px;background:linear-gradient(135deg,#e9e2ff,#d8ceff);color:#5a40df;border:1px solid #cdbfff;font-size:18px}
+.mission-heading-icon.weekly-heading-icon{background:linear-gradient(135deg,#fff5d9,#fbe7b5);border-color:#f0d69d;color:#9e6b1d}
+.workout-row{transition:background .2s}
+.workout-row.done{background:linear-gradient(90deg,#eafbf3,#fff 70%)}
+.workout-row.done .check{background:linear-gradient(145deg,#1cd69e,#0aa879);border-color:#0cb984;box-shadow:0 2px 0 #077d57,0 3px 7px #0bc7852c}
+.workout-row .goal-mini-track{height:5px;background:#eeedf7}
+.workout-row .goal-mini-track i{background:linear-gradient(90deg,#9d8cf4,#6c55ef)}
+.workout-row.done .goal-mini-track i{background:linear-gradient(90deg,#10bb8a,#6be5b9)}
+.stepper [data-action="plus"]{background:linear-gradient(145deg,#755ff9,#4430e9);border-color:#6048ed;box-shadow:0 2px 0 #3421b8}
+.stepper [data-action="plus"]:active{transform:translateY(1px);box-shadow:0 1px 0 #3421b8}
+.campaign-header{display:flex;align-items:center;gap:5px;font-weight:850;font-size:12px;color:#4d3ab6}
+.campaign-header>span{font-size:15px}
+.campaign-header small{margin-left:auto;font-size:10px;font-weight:650;color:#737b91;white-space:nowrap}
+.day-dots{position:relative;isolation:isolate}
+.day-dots:before{content:"";position:absolute;left:7%;right:7%;top:17px;border-top:2px dashed #bfb9df;z-index:-1}
+.day-dot i{height:27px;width:27px;border:1px solid #e0dbf1;background:linear-gradient(135deg,#f9f7ff,#e8e2f7);border-radius:9px;color:#776aa8;font-size:15px;font-weight:850;box-shadow:0 2px 0 #d9d3ea}
+.day-dot.completed i{background:linear-gradient(135deg,#21d5a0,#0aa679);border-color:#0ab887;color:#fff;box-shadow:0 2px 0 #07855f}
+.day-dot.completed i:after{content:none}
+.day-dot.partial i{background:linear-gradient(135deg,#d6c8ff,#b2a3fa);color:#674bcc}
+.day-dot.rest-day i{background:linear-gradient(135deg,#f0ebff,#e6ddff);color:#6653ac}
+.day-dot.today i{outline:2px solid #826af4;outline-offset:2px}
+.day-dot:last-child:not(.completed):not(.rest-day) i{background:linear-gradient(145deg,#fff3d8,#ffe3a6);border-color:#f1ce8b;box-shadow:0 2px 0 #e0bd73;color:#98641e}
+.week-track{height:11px;border-radius:6px;background:#ece9f4}
+.week-track i{background:linear-gradient(90deg,#836cf4,#34cfad,#55dfb5);border-radius:6px}
+.journey-hero{display:flex;gap:15px;align-items:center;padding:16px 14px;background:radial-gradient(ellipse at 5% 10%,#51408c,#23234d 58%,#181b39);border:1px solid #9d86d38a;border-radius:14px;color:white}
+.journey-hero>div{min-width:0;flex:1}
+.journey-hero h3{font-size:20px;margin:0 0 4px;line-height:1.2;overflow-wrap:anywhere}
+.journey-hero p,.journey-hero small{font-size:12px;color:#ddd5fa;line-height:1.4}
+.journey-meter{height:7px;margin:9px 0 5px;border-radius:6px;overflow:hidden;background:#090c2b}
+.journey-meter i{display:block;height:100%;background:linear-gradient(90deg,#bc98ff,#ffdc90);border-radius:6px}
+.rank-journey-list{display:grid;gap:7px;margin:13px 0}
+.rank-journey-item{display:flex;gap:10px;align-items:center;border:1px solid #e2deef;padding:8px;border-radius:10px;background:#f9f8fd}
+.rank-journey-item>div{flex:1;min-width:0}
+.rank-journey-item strong,.rank-journey-item small{display:block}
+.rank-journey-item strong{font-size:13px;color:#272447}
+.rank-journey-item small{font-size:11px;color:#686782;margin-top:2px}
+.rank-journey-item.current{background:#f1edff;border-color:#b7a8f3;box-shadow:0 0 0 1px #ad90f43d}
+.rank-journey-item.unlocked{background:#f0fcf7;border-color:#bae7d5}
+.rank-journey-status{font-size:11px;font-weight:800;color:#7d7698}
+.rank-journey-item.current .rank-journey-status{color:#5c42cc}
+.rank-journey-item.unlocked .rank-journey-status{color:#128160}
+.rank-medallion{display:grid;place-items:center;width:39px;height:39px;flex:0 0 39px;border-radius:11px;border:2px solid #d9c8ff;background:linear-gradient(140deg,#b6a1ff,#5842b6);box-shadow:inset 0 1px 1px #fff8,0 2px 6px #5b489328;color:#fff4d0;text-shadow:0 1px 3px #21187082;font-size:23px;font-weight:900}
+.rank-medallion[data-tone="challenger"]{background:linear-gradient(140deg,#b3dcff,#4270ae);border-color:#cceaff}
+.rank-medallion[data-tone="warrior"]{background:linear-gradient(140deg,#7af4d1,#1d8a72);border-color:#b6ffe8}
+.rank-medallion[data-tone="champion"],.rank-medallion[data-tone="elite"],.rank-medallion[data-tone="master"],.rank-medallion[data-tone="legend"],.rank-medallion[data-tone="immortal"]{background:linear-gradient(140deg,#fff1b4,#b77c28 75%,#715123);border-color:#ffe7a1}
+.rank-journey-item.locked .rank-medallion{filter:saturate(.3);opacity:.65}
+.rank-medallion.large{width:70px;height:70px;flex-basis:70px;border-radius:19px;font-size:37px}
+#journeyLocker{width:100%}
+@media(min-width:1101px){.hero-inner{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,.9fr)}}
+@media(max-width:1000px){.hero-inner{gap:14px;padding:18px}.hero-main .health{padding:13px}.player-hud{gap:8px}.quest-node-copy small{font-size:9px}.quest-node{gap:6px}}
+@media(max-width:850px) and (min-width:601px){.hero-inner{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:19px;gap:13px}.hero-copy{padding:0}.quest-route{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.quest-route-head{grid-column:1/-1}.hero-photo{left:38%}}
+@media(max-width:600px){
+ .hero-inner{grid-template-columns:minmax(0,1fr);padding:14px 12px 12px;gap:11px;min-height:0}
+ .hero-copy{padding-right:0}
+ .hero-copy h1{font-size:27px;margin-bottom:3px}
+ .quest-kicker{margin-bottom:3px;font-size:9px}
+ .hero-copy .eyebrow{font-size:11px}
+ .hero-copy p{font-size:11px}
+ .hero-photo{left:36%;background-image:linear-gradient(90deg,#171b44 0%,#171b44a5 40%,#171b4466),url("assets/hero-v8.webp");background-position:center 20%}
+ .player-hud{margin-top:9px;max-width:100%;gap:10px}
+ .hero .player-hud .level-shield{width:52px;height:57px;flex-basis:52px;border-radius:10px 10px 15px 15px;gap:1px}
+ .player-hud .level-shield strong{font-size:22px}
+ .player-hud .level-shield .level-icon{font-size:12px}
+ .player-hud .level-shield .level-label{font-size:7px}
+ .player-xp{gap:4px;max-width:240px}
+ .player-xp .game-rank{font-size:10px;padding:2px 6px}
+ .level-progress-caption{font-size:9px}
+ .daily-xp-row small,.daily-xp-row strong{font-size:9px}
+ .hero-main .health{padding:9px 11px;display:block;max-width:100%;border:1px solid #8b8fb86b}
+ .hero-main .score-line{margin-bottom:6px;gap:7px}
+ .hero-main .score-line strong{font-size:37px}
+ .hero-main .daily-label{font-size:9px}
+ .hero-main .health-track{height:14px}
+ .hero-main .health-caption{margin-top:5px;font-size:10px}
+ .health-quest-state{font-size:10px;margin-top:4px}
+ .quest-route{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .quest-route-head{grid-column:1/-1;font-size:9px;padding:0 0 1px}
+ .quest-route-head small{font-size:9px}
+ .quest-node{display:grid;grid-template-columns:minmax(0,1fr) 12px;gap:3px;padding:6px;min-height:64px;align-content:start}
+ .quest-node-symbol{width:23px;height:23px;font-size:14px;border-radius:6px;grid-column:1}
+ .quest-node-status{grid-column:2;grid-row:1;justify-self:end;font-size:12px;align-self:center}
+ .quest-node-copy{grid-column:1/-1;grid-row:2;gap:2px}
+ .quest-node-copy strong{font-size:10px}
+ .quest-node-copy small{font-size:9px;line-height:1.19}
+ .mission-heading-icon{width:24px;height:24px;font-size:15px}
+ .day-dots:before{top:19px}
+ .day-dot i{width:26px;height:26px}
+ .rank-medallion.large{width:58px;height:58px;flex-basis:58px;font-size:30px}
+ .journey-hero h3{font-size:17px}
+}
+@media(max-width:360px){.quest-node{padding:5px;min-height:68px}.quest-node-copy strong{font-size:9px}.quest-node-copy small{font-size:9px}.hero-inner{padding-inline:10px}.campaign-header{font-size:11px}.campaign-header small{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.quest-node[data-state="ready"] .quest-node-status,.player-hud.reward-pulse .level-lifetime-track i:after,.player-hud.reward-pulse .xp-track i:after{animation:none!important}.level-lifetime-track i,.daily-xp-row .xp-track i{transition:none!important}}
+/* The public preview communicates the game loop without exposing any account data. */
+.public-landing{isolation:isolate}
+.public-landing:after{grid-column:2;grid-row:1}
+.public-landing .landing-content{grid-column:1;grid-row:1}
+.landing-visual{grid-column:2;grid-row:1;z-index:1;display:flex;align-items:flex-end;justify-content:center;min-width:0;align-self:stretch;padding:24px;pointer-events:none}
+.landing-game-loop{width:min(100%,440px);display:flex;align-items:center;gap:8px;padding:13px 12px;border:1px solid #cbbaff82;border-radius:15px;background:linear-gradient(130deg,#202048ee,#171a35e8);box-shadow:0 8px 35px #080c2f87;backdrop-filter:blur(6px)}
+.landing-loop-step{flex:1;min-width:0;display:grid;justify-items:center;gap:7px;text-align:center;color:#f5f0ff}
+.landing-loop-step strong{font-size:12px;font-weight:800;line-height:1.2}
+.landing-loop-icon{width:42px;height:42px;display:grid;place-items:center;background:linear-gradient(135deg,#9680f8,#4934b8);border:1px solid #d5b6fa9c;border-radius:11px;box-shadow:inset 0 1px 1px #fff4,0 4px 12px #15112f75;color:#fff2ba;font-size:25px;font-weight:900}
+.landing-loop-step:last-child .landing-loop-icon{background:linear-gradient(135deg,#ffe59c,#c28e36);border-color:#ffdf8b;color:#6e4b12}
+.landing-loop-arrow{color:#cdbaff;font-size:24px;align-self:center}
+@media(max-width:760px){.public-landing:after{grid-column:1;grid-row:1}.public-landing .landing-content{grid-column:1;grid-row:2}.landing-visual{grid-column:1;grid-row:1;padding:10px;align-items:flex-end}.landing-game-loop{padding:7px 8px;gap:4px;border-radius:11px;width:min(320px,100%)}.landing-loop-step{gap:3px}.landing-loop-icon{width:29px;height:29px;font-size:18px;border-radius:8px}.landing-loop-step strong{font-size:10px}.landing-loop-arrow{font-size:17px}}
+@media(max-width:760px){.public-landing{grid-template-columns:minmax(0,1fr);min-height:0}.public-landing:after{height:155px;min-height:0;background-position:center 19%}.landing-visual{min-height:155px}}
