@@ -11,6 +11,7 @@ const configured=!!(firebaseConfig.apiKey&&firebaseConfig.projectId&&firebaseCon
 try{localStorage.removeItem("healthquest-v1");localStorage.removeItem("hq_usda_key")}catch{}
 let profile=defaultProfile(),days={},oldWeeks={},weeks={},today=dateKey(),week=weekStart(today),loggingDate=today,auth=null,db=null,F=null,user=null,ready=false,room=null,scores=[],lastScores=[],previousV12Scores=[],roomAvatars={},agreements={},previousAgreements={},agreementsReady=false,commitments={},commitmentsReady=false,unsub=[],roomUnsub=[],roomObserved="",cloudReady=false,authResolved=false;
 let accountEpoch=0;
+let scoreStatus="loading",raceStateKey="",racePrior=null;
 let previousReady={fair:false,legacy:false,agreements:false},victoryTimer,victoryShowing=null;
 const seenVictories=new Set();
 let toastTimer,reminderDismiss="",lastReminder="",activeDialog="";
@@ -105,7 +106,7 @@ function rewardWeek(saved,goalComplete=false,bonusClaim=false,date=loggingDate){
  rewardFeedback({...before,total:from},{...after,total:to},totalBefore,goalComplete,bonusClaim);
 }
 function avatarMarkup(image,name="?"){const src=validAvatar(image);return src?'<img alt="" src="'+esc(src)+'">':'<span>'+esc(String(name||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()||"").join("")||"?")+'</span>'}
-function updateClock(){const now=dateKey();if(now!==today){today=now;loggingDate=today;clearReward();const w=weekStart(today);if(w!==week){week=w;initializeWeek();subscribeRoom(true)}render()}checkReminder()}
+function updateClock(){const now=dateKey();if(now!==today){today=now;loggingDate=today;clearReward();const w=weekStart(today);if(w!==week){week=w;initializeWeek();subscribeRoom(true)}render()}if(signedIn())renderRaceCountdown();checkReminder()}
 // Display clear unit names; stored codes remain compatible with older accounts.
 const unitNames={reps:"Repetitions",sets:"Sets",min:"Minutes",sec:"Seconds",check:"Check off"};
 function unitText(unit,amount){const singular={reps:"rep",sets:"set",min:"minute",sec:"second",check:"activity"},plural={reps:"reps",sets:"sets",min:"minutes",sec:"seconds",check:"activities"};return (Number(amount)===1?singular:plural)[unit]||unit}
@@ -122,16 +123,16 @@ function previousCompetitionResult(){
  return competitionResult(fair.length?fair:eligibleScores(previousV12Scores,previousAgreements,key));
 }
 function render(){const visible=signedIn();
- $("publicLanding").hidden=visible;$("memberHero").hidden=!visible;$("memberFooter").hidden=!visible;$("signInGate").hidden=visible;$("heroMain").hidden=!visible;$("dashboard").hidden=!visible;$("achievements").hidden=!visible;$("rewardsStrip").hidden=!visible;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;$("memberNav").hidden=!visible;$("myAvatarBtn").hidden=!visible;$("partnerDaily").hidden=!visible||!room;
+ $("publicLanding").hidden=visible;$("memberHero").hidden=!visible;$("memberFooter").hidden=!visible;$("signInGate").hidden=visible;$("heroMain").hidden=!visible;$("dashboard").hidden=!visible;$("achievements").hidden=!visible;$("rewardsStrip").hidden=!visible;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;$("memberNav").hidden=!visible;$("myAvatarBtn").hidden=!visible;
  $("syncBadge").textContent=visible?"Cloud account":!configured?"Setup needed":!authResolved?"Connecting…":user&&!user.emailVerified?"Verify email":user?"Loading account":"Sign-in required";
  $("accountBtn").textContent=user?(user.emailVerified?"Account":"Verify email"):"Sign in";
  $("heroTitle").textContent=visible?"Your daily quest":"Health Quest";
  $("gateNote").textContent=!configured?"Connect Firebase to enable secure accounts.":!authResolved?"Connecting securely…":user&&!user.emailVerified?"Verify your email, then sign in again to begin.":user?"Loading your personal dashboard…":"Sign in or create an account to begin your quest.";
  $("gateSignIn").textContent=user?(user.emailVerified?"Account options":"Verify email"):"Sign in / Create account";
  if(!visible){clearReward();$("agreementBtn").hidden=true;$("undoWorkoutBtn").hidden=true;$("frequencySummary").textContent="";$("trainingDaysBtn").textContent="Set days";$("greeting").textContent="Small steps. Stronger together.";$("reminderBanner").hidden=true;
- for(const key of ["workoutList","workoutFoot","rankList","weekDots","myAvatarBtn","partnerAvatar","healthNumber","partnerNumber","myName","partnerName","healthCaption","partnerCaption","levelNumber","xpLabel","weeklyPoints","challengeName","streak","milestone","milestoneSub","bonusStatus","bonusLabel","xpNext","bonusHint","championLabel","logDateLabel","weekScheduleNote"])$(key).textContent="";
- for(const key of ["healthFill","partnerFill","xpFill","weekFill","milestoneFill"])$(key).style.width="0%";
- $("healthTrack").setAttribute("aria-valuenow","0");$("levelTrack").setAttribute("aria-valuenow","0");$("levelProgressFill").style.width="0%";for(const id of ["rankTitle","dailyQuestState","questPathStatus","questMainTitle","questMainDetail","questMainMark","questBonusDetail","questBonusMark","questChestDetail","questChestMark","campaignCountdown"])$(id).textContent="";return}
+ for(const key of ["workoutList","workoutFoot","rankList","weekDots","myAvatarBtn","healthNumber","myName","healthCaption","levelNumber","xpLabel","weeklyPoints","challengeName","streak","milestone","milestoneSub","bonusStatus","bonusLabel","xpNext","bonusHint","championLabel","logDateLabel","weekScheduleNote"])$(key).textContent="";
+ for(const key of ["healthFill","xpFill","weekFill","milestoneFill"])$(key).style.width="0%";
+ $("healthTrack").setAttribute("aria-valuenow","0");$("levelTrack").setAttribute("aria-valuenow","0");$("levelProgressFill").style.width="0%";for(const id of ["rankTitle","dailyQuestState","questPathStatus","questMainTitle","questMainDetail","questMainMark","questBonusDetail","questBonusMark","questChestDetail","questChestMark","campaignCountdown"])$(id).textContent="";$("raceCountdown").textContent="";$("raceGapText").textContent="";$("raceGap").hidden=true;raceStateKey="";racePrior=null;return}
  const w=current(),r=dailyResult(w,today),wr=fairWeekResult(w,currentFrequency(w),approvedPlan()),records=allWeeks(),allxp=lifetime(),level=levelFor(allxp),s=dailyStreak(records,today),dayList=weekDays(week);
  if(!dayList.includes(loggingDate)||loggingDate>today)loggingDate=today;
  const rest=w.dayStates?.[loggingDate]==="rest",remaining=remainingDays(w,today).length,selected=dayEntry(w,loggingDate),sc=dailyResult(w,loggingDate);
@@ -153,7 +154,7 @@ function render(){const visible=signedIn();
  $("restToggle").onclick=()=>dayDialog(loggingDate);$("undoWorkoutBtn").hidden=w.lastAction?.date!==loggingDate;
  $("weeklyPoints").textContent=fmt(wr.total)+" / "+WEEK_MAX;$("weekFill").style.width=Math.min(100,wr.total/WEEK_MAX*100)+"%";
  const committed=!!commitments[user.uid];$("trainingDaysBtn").textContent=room&&!committed?"Set days":wr.days+" days"+(room?" 🔒":"");
- $("frequencySummary").textContent=(room&&!committed?"Choose your weekly workout days to join the ranking. ": "")+wr.done+" / "+wr.days+" workout days complete · "+wr.percent+"% commitment · "+wr.bonus+" bonus points";
+ $("frequencySummary").textContent=(room&&!committed?"Choose your weekly workout days to join the ranking. ": "")+wr.done+" / "+wr.days+" workout days complete · "+wr.percent+"% of workout target · +"+wr.bonus+" bonus pts";
  $("weekRange").textContent=formatDay(dayList[0])+" – "+formatDay(dayList[6])+" • ET";
  $("weekDots").innerHTML=dayList.map((date,i)=>{
   const state=w.dayStates?.[date]||"workout",dr=dailyResult(w,date),logged=dr.total>0;
@@ -162,18 +163,14 @@ function render(){const visible=signedIn();
  }).join("");
  $("weekScheduleNote").textContent="Tap any day to log or rest. Moving rest days never erases progress.";
  $("challengeName").textContent=room?.challenge||"Consistency challenge";
- const own={uid:user.uid,name:profile.name,date:week,points:wr.total,complete:wr.complete,bonus:wr.bonus};
- const valid=eligibleScores(scores,agreements,week),rows=summarizeRows(room?valid:[own]),partnerRows=rows.filter(x=>x.uid!==user.uid),p=partnerRows[0],pr=p?.days[week],a=agreements[user.uid],pending=a&&!a.approved;
+ const a=agreements[user.uid],pending=a&&!a.approved;
  $("agreementBtn").hidden=!room;
  $("agreementBtn").classList.toggle("approved",!!a?.approved&&!pending);
  $("agreementBtn").textContent=!agreementsReady?"Loading goal agreements…":!a?"🔒 Agree on daily goals ›":pending?"⏳ Goals awaiting approval ›":"✓ Workouts locked this week ›";
  const awaiting=Object.values(agreements).filter(x=>x.uid!==user.uid&&!x.approved).length;
  if(awaiting)$("agreementBtn").textContent+=" • "+awaiting+" to review";
- $("partnerName").textContent=p?.name||"Your teammate";$("partnerAvatar").innerHTML=avatarMarkup(p?roomAvatars[p.uid]:"",p?.name||"?");$("partnerNumber").innerHTML=pr?fmt(pr.points)+"<span> pts</span>":"—";$("partnerFill").style.width=Math.min(100,pr?pr.points/WEEK_MAX*100:0)+"%";$("partnerCaption").textContent=pr?(pr.complete?"Weekly goal complete":"Working toward weekly goals"):"Waiting for an approved score";
- if(room){
-  const ranking=rows.map((row,i)=>'<div class="rank '+(i===0&&row.total>0?'lead':'')+'"><span>'+(i===0&&row.total>0?"♛":i+1)+'</span><div class="rank-avatar'+(row.uid===user.uid?' cosmetic-avatar':'')+'"'+(row.uid===user.uid?cosmeticAttrs(myCosmetics()):'')+'>'+avatarMarkup(row.uid===user.uid?profile.avatar:roomAvatars[row.uid],row.name)+'</div><span class="rank-name">'+esc(row.name)+(row.uid===user.uid?" (you)":"")+'</span><strong>'+fmt(row.total)+' pts</strong></div>').join("");
-  $("rankList").innerHTML=ranking+(!rows.some(x=>x.uid===user.uid)?'<div class="rank"><span>•</span><div class="rank-avatar cosmetic-avatar"'+cosmeticAttrs(myCosmetics())+'>'+avatarMarkup(profile.avatar,profile.name)+'</div><span class="rank-name">'+esc(profile.name)+' (you)</span><strong class="goal-status">'+(a?.approved&&!committed?"Set days":a?.approved?"Syncing":"Pending")+'</strong></div>':"");$("competitionAction").textContent="Competition & results";
- }else{$("rankList").innerHTML='<div class="rank"><span>•</span><div class="rank-avatar cosmetic-avatar"'+cosmeticAttrs(myCosmetics())+'>'+avatarMarkup(profile.avatar,profile.name)+'</div><span class="rank-name">'+esc(profile.name)+'</span><strong>'+fmt(wr.total)+' pts</strong></div>';$("competitionAction").textContent="Invite a competitor"}
+ renderWeeklyRace(wr);
+ $("competitionAction").textContent=room?"Competition & results":"Invite a competitor";
  const prev=previousCompetitionResult(),winners=prev.winners;
  $("championLabel").hidden=!room||!winners.length;$("championLabel").textContent=winners.length?"🏆 Last week: "+(winners.length>1?"Shared victory • ":"")+winners.map(x=>x.name).join(" & ")+" ›":"";
  $("streak").textContent=s+" "+(s===1?"day":"days");
@@ -334,7 +331,7 @@ function reminders(){if(!writable())return;show("Reminders",'<form id="reminderF
  $("reminderForm").onsubmit=async e=>{e.preventDefault();if(await saveProfile({...profile,reminderOn:$("remOn").checked,fridayReminder:$("fridayOn").checked,reminder:$("remTime").value})){reminderDismiss="";close();toast("Reminder saved.")}}}
 $("remindBtn").onclick=reminders;
 function clearSubs(){unsub.forEach(f=>f());unsub=[];clearRoomSubs()}
-function clearRoomSubs(){clearTimeout(victoryTimer);victoryTimer=null;previousReady={fair:false,legacy:false,agreements:false};roomUnsub.forEach(f=>f());roomUnsub=[];roomObserved="";room=null;scores=[];lastScores=[];previousV12Scores=[];roomAvatars={};agreements={};previousAgreements={};agreementsReady=false;commitments={};commitmentsReady=false}
+function clearRoomSubs(){scoreStatus="loading";clearTimeout(victoryTimer);victoryTimer=null;previousReady={fair:false,legacy:false,agreements:false};roomUnsub.forEach(f=>f());roomUnsub=[];roomObserved="";room=null;scores=[];lastScores=[];previousV12Scores=[];roomAvatars={};agreements={};previousAgreements={};agreementsReady=false;commitments={};commitmentsReady=false}
 async function setupFirebase(){if(!configured){authResolved=true;render();return}try{
  const version="11.10.0",base="https://www.gstatic.com/firebasejs/"+version+"/";
  const [a,au,fs]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);F={...a,...au,...fs};const app=F.initializeApp(firebaseConfig);auth=F.getAuth(app);db=F.initializeFirestore(app,{localCache:F.memoryLocalCache()});
@@ -480,9 +477,9 @@ function subscribeRoom(force=false){
  if(!cloudReady||!user?.emailVerified||!profile.room){clearRoomSubs();render();return}
  const roomId=profile.room,key=week,watchKey=roomId+":"+key;if(!force&&roomObserved===watchKey)return;clearRoomSubs();roomObserved=watchKey;
  const prev=shiftDay(key,-7),ref=F.doc(db,"rooms",roomId),scoreRef=w=>F.collection(db,"rooms",roomId,"weeks",w,"fairScores"),agreementRef=w=>F.collection(db,"rooms",roomId,"weeks",w,"dailyAgreements");
- roomUnsub.push(F.onSnapshot(ref,s=>{if(roomObserved!==watchKey)return;if(!s.exists()){room=null;render();return}const first=!room;room=s.data();render();if(first)syncWeek(roomId)},e=>{if(roomObserved!==watchKey)return;room=null;scores=[];lastScores=[];previousV12Scores=[];roomAvatars={};agreements={};previousAgreements={};agreementsReady=false;commitments={};commitmentsReady=false;render();error("This room is unavailable or your email is no longer invited.")}));
+ roomUnsub.push(F.onSnapshot(ref,s=>{if(roomObserved!==watchKey)return;if(!s.exists()){room=null;scoreStatus="unavailable";render();return}const first=!room;room=s.data();render();if(first)syncWeek(roomId)},e=>{if(roomObserved!==watchKey)return;room=null;scoreStatus="unavailable";scores=[];lastScores=[];previousV12Scores=[];roomAvatars={};agreements={};previousAgreements={};agreementsReady=false;commitments={};commitmentsReady=false;render();error("This room is unavailable or your email is no longer invited.")}));
  roomUnsub.push(F.onSnapshot(F.collection(db,"rooms",roomId,"avatars"),s=>{if(roomObserved!==watchKey)return;roomAvatars=Object.fromEntries(s.docs.map(x=>[x.id,validAvatar(x.data().image)]));render()},e=>console.warn(e)));
- roomUnsub.push(F.onSnapshot(scoreRef(key),s=>{if(roomObserved!==watchKey)return;scores=s.docs.map(x=>x.data());render()},e=>console.warn(e)));
+ roomUnsub.push(F.onSnapshot(scoreRef(key),s=>{if(roomObserved!==watchKey)return;scores=s.docs.map(x=>x.data());scoreStatus="ready";render()},e=>{if(roomObserved!==watchKey)return;scoreStatus="unavailable";scores=[];render();console.warn(e)}));
  roomUnsub.push(F.onSnapshot(scoreRef(prev),s=>{if(roomObserved!==watchKey)return;lastScores=s.docs.map(x=>x.data());previousReady.fair=true;render()},e=>console.warn(e)));
  roomUnsub.push(F.onSnapshot(F.collection(db,"rooms",roomId,"weeks",prev,"dailyScores"),s=>{if(roomObserved!==watchKey)return;previousV12Scores=s.docs.map(x=>x.data());previousReady.legacy=true;render()},e=>console.warn(e)));
  roomUnsub.push(F.onSnapshot(agreementRef(key),s=>{if(roomObserved!==watchKey)return;agreements=agreementMap(s);agreementsReady=true;render();void applyApproved()},e=>{if(roomObserved!==watchKey)return;agreementsReady=false;render();error("Publish the updated V13 Firestore rules to use daily goal agreements.");console.warn(e)}));
@@ -609,6 +606,105 @@ $("victoryDialog").addEventListener("close",()=>{
 });
 dialog.addEventListener("close",()=>maybeVictory());
 
+// V16: derive weekly workout completion exclusively from the existing fair score.
+// 700 possible base points are normalized to each person's committed training days.
+// Bonus XP contributes to leaderboard order but never to workout completion.
+function raceScoreDetails(score){
+ const points=Math.max(0,Math.min(WEEK_MAX,Number(score?.points)||0));
+ const bonus=Math.max(0,Math.min(140,points,Number(score?.bonus)||0));
+ const base=Math.max(0,Math.min(700,points-bonus));
+ const complete=score?.complete===true&&base===700;
+ const percent=complete?100:Math.min(99,Math.floor(base/7));
+ return {points,base,bonus,complete,percent,days:trainingDays(score?.days,0)};
+}
+function raceRankings(shared){
+ const ranked=shared.map(score=>({...score,...raceScoreDetails(score)})).sort((a,b)=>b.points-a.points||String(a.name).localeCompare(String(b.name))||String(a.uid).localeCompare(String(b.uid)));
+ const leaders=ranked.filter(x=>ranked.length>1&&ranked[0].points>0&&x.points===ranked[0].points).length;
+ return ranked.map(x=>({...x,place:1+ranked.filter(y=>y.points>x.points).length,lead:leaders>0&&x.points===ranked[0].points,tiedLead:leaders>1&&x.points===ranked[0].points}));
+}
+function raceGapInfo(ranked,uid){
+ const me=ranked.find(x=>x.uid===uid);
+ if(!me)return {tone:"pending",text:"Your approved score is not on the leaderboard yet."};
+ if(ranked.length<2)return {tone:"neutral",text:"Waiting for another approved score to start the race."};
+ if(ranked[0].points===0)return {tone:"neutral",text:"The leaderboard is ready. No points logged yet."};
+ if(me.tiedLead)return {tone:"lead",text:"You're tied for the lead!"};
+ if(me.lead){const next=ranked.find(x=>x.points<me.points);return {tone:"lead",text:next?"You're leading by "+fmt(me.points-next.points)+" points.":"You're leading!"};}
+ const next=[...ranked].reverse().find(x=>x.points>me.points);
+ const diff=next?next.points-me.points:0;
+ const leadGap=ranked[0].points-me.points;
+ return {tone:"chase",text:fmt(diff)+" "+(diff===1?"point":"points")+(diff===leadGap?" to tie the leader.":" to tie the next rank · "+fmt(leadGap)+" to tie the leader.")};
+}
+// The next Sunday at midnight in New York, including the DST transition weeks.
+const raceClockFormat=new Intl.DateTimeFormat("en-US",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+let raceDeadlineKey="",raceDeadlineValue=0;
+function raceDeadline(key){
+ if(raceDeadlineKey===key)return raceDeadlineValue;
+ const target=Date.parse(shiftDay(key,7)+"T00:00:00Z");
+ let guess=target;
+ for(let n=0;n<4;n++){
+  const p=Object.fromEntries(raceClockFormat.formatToParts(new Date(guess)).map(x=>[x.type,x.value]));
+  const local=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second);
+  const diff=target-local;if(!diff)break;guess+=diff;
+ }
+ raceDeadlineKey=key;raceDeadlineValue=guess;return guess;
+}
+function raceCountdownText(key,now=Date.now()){
+ const remaining=Math.max(0,raceDeadline(key)-now);
+ if(!remaining)return "Week ended";
+ const minutes=Math.ceil(remaining/60000),d=Math.floor(minutes/1440),h=Math.floor((minutes%1440)/60),m=minutes%60;
+ return d?d+"d "+h+"h "+String(m).padStart(2,"0")+"m":h?h+"h "+String(m).padStart(2,"0")+"m":m+"m";
+}
+function renderRaceCountdown(){
+ if(signedIn())$("raceCountdown").textContent=raceCountdownText(week);
+}
+function raceRow(person,options={}){
+ const me=person.uid===user.uid,name=me?profile.name:person.name||"Competitor";
+ const pending=options.pending||"",known=options.known!==false,privateScore=!!options.privateScore,solo=!!options.solo;
+ const score=known?raceScoreDetails(person):null,lead=!!person.lead&&!privateScore,complete=!!score?.complete;
+ const tag=solo?"Solo":privateScore?"Private":lead?(person.tiedLead?"Tied lead":"Leader"):pending?"Pending":"";
+ const rank=solo||privateScore||pending?"•":lead?"♛":person.place||"•";
+ const avatar=avatarMarkup(me?profile.avatar:roomAvatars[person.uid],name);
+ const cosmetics=me?cosmeticAttrs(myCosmetics()):"";
+ const body=known?'<div class="race-meter-line"><div class="race-meter" role="progressbar" aria-label="'+esc(name+' weekly workout completion')+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+score.percent+'"><i style="width:'+score.percent+'%"></i></div><strong class="race-percent">'+score.percent+'%</strong></div><div class="race-meta"><span class="race-progress-label">'+(complete?'<span class="race-cleared-icon" aria-hidden="true">✦</span> Weekly quest cleared':(100-score.percent)+'% remaining')+'</span><span class="race-bonus">+'+fmt(score.bonus)+' bonus XP</span></div>':'<div class="race-pending-line">'+esc(pending)+'</div>';
+ const points=known?fmt(score.points)+' pts':"—";
+ return '<div class="race-row'+(lead?' leader':'')+(complete?' cleared':'')+(options.newClear?' newly-cleared':'')+(privateScore?' private-score':'')+(pending&&!known?' pending-score':'')+'"><div class="race-row-top"><span class="race-place" aria-label="'+esc(solo?'Solo':pending||privateScore?'No shared ranking':lead?'Leader':'Rank '+rank)+'">'+rank+'</span><div class="rank-avatar'+(me?' cosmetic-avatar':'')+'"'+cosmetics+'>'+avatar+'</div><div class="race-name-block"><span class="race-name" title="'+esc(name)+'">'+esc(name)+(me?' (you)':'')+'</span><span class="race-schedule">'+(score?.days?score.days+' workout '+(score.days===1?'day':'days')+'/week':known?'Weekly target':'No shared score yet')+'</span></div><div class="race-score-block"><strong class="race-points"'+(privateScore?' title="Private progress, not ranked"':'')+'>'+points+'</strong>'+(tag?'<span class="race-tag">'+esc(tag)+'</span>':'')+'</div></div>'+body+(privateScore&&pending?'<p class="race-private-note">'+esc(pending)+'</p>':'')+'</div>';
+}
+function renderWeeklyRace(wr){
+ const own={uid:user.uid,name:profile.name,points:wr.total,bonus:wr.bonus,complete:wr.complete,days:wr.days};
+ const inRoom=!!profile.room,ranked=room&&scoreStatus==="ready"?raceRankings(eligibleScores(scores,agreements,week)):[];
+ const pendingSelf=scoreStatus==="unavailable"?"Shared race unavailable; progress is saved privately.":!room?"Competition loading; progress is private.":!agreementsReady?"Loading workout approvals…":!agreements[user.uid]?.approved?"Awaiting workout approval.":!commitmentsReady?"Loading weekly workout days…":!commitments[user.uid]?"Set weekly workout days to enter the race.":"Waiting for your approved score to sync.";
+ const stateKey=user.uid+"|"+(profile.room||"solo")+"|"+week;
+ if(raceStateKey!==stateKey){raceStateKey=stateKey;racePrior=null}
+ const currentClear=new Map();
+ const row=(person,opts={})=>{
+  if(opts.known!==false){
+   const complete=raceScoreDetails(person).complete;
+   currentClear.set(person.uid,complete);
+   opts.newClear=complete&&racePrior?.get(person.uid)===false;
+  }
+  return raceRow(person,opts);
+ };
+ let html="",gap;
+ if(!inRoom){
+  html=row(own,{solo:true});gap={tone:"neutral",text:"Your personal weekly target. Invite someone to race together."};
+ }else{
+  html=ranked.map(x=>row(x)).join("");
+  if(!ranked.some(x=>x.uid===user.uid))html+=row(own,{privateScore:true,pending:pendingSelf});
+  if(room){
+   // Pending members have names from their existing room agreement; no private records or emails are exposed.
+   const known=new Set(ranked.map(x=>x.uid));known.add(user.uid);
+   const pendingPeers=Object.values(agreements).filter(x=>x.uid&&!known.has(x.uid)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+   html+=pendingPeers.map(x=>row(x,{known:false,pending:!x.approved?"Awaiting workout approval":!commitmentsReady?"Loading weekly workout days":!commitments[x.uid]?"Waiting for weekly workout days":"Awaiting shared score"})).join("");
+  }
+  gap=scoreStatus==="unavailable"?{tone:"pending",text:"Shared race is temporarily unavailable."}:!room||scoreStatus!=="ready"||!agreementsReady?{tone:"pending",text:"Loading the shared race…"}:raceGapInfo(ranked,user.uid);
+ }
+ racePrior=currentClear;
+ const list=$("rankList");
+ if(list.innerHTML!==html)list.innerHTML=html;
+ $("raceGap").setAttribute("data-tone",gap.tone);$("raceGap").hidden=false;
+ $("raceGapText").textContent=gap.text;
+ renderRaceCountdown();
+}
 // V15: a read-only game HUD and rank journey. Derive everything from the same
 // daily quest, lifetime XP, chest claims and weekly schedule already in V14.
 function renderQuestHUD(w,r,records,dayList){

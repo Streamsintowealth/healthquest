@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f3f5fb"><meta name="description" content="Health Quest — build healthy habits together.">
-<title>Health Quest</title><link rel="stylesheet" href="styles.css?v=15">
+<title>Health Quest</title><link rel="stylesheet" href="styles.css?v=16">
 </head><body>
 <header class="topbar">
  <a class="brand" href="./" aria-label="Health Quest home"><span class="brandmark game-brandmark" aria-hidden="true"><span>♥</span></span><span>HealthQuest</span></a>
@@ -62,9 +62,13 @@
    <div id="workoutList" class="workout-list"></div><div id="workoutFoot" class="panel-footer"></div><button id="undoWorkoutBtn" type="button" class="text-btn undo-workout" hidden>↶ Undo last workout action</button>
   </article>
   <article class="panel competition"><div class="panel-head"><div><h2><span class="mission-heading-icon weekly-heading-icon" aria-hidden="true">♛</span> Weekly challenge</h2></div><button id="roomBtn" class="icon-btn" title="Competition settings" aria-label="Competition settings">⚙</button></div>
-   <div class="challenge-line"><span id="challengeName">Consistency challenge</span><small id="weekRange"></small></div><div id="rankList" class="rank-list"></div><button type="button" id="agreementBtn" class="agreement-status" hidden></button>
-   <div class="partner partner-daily" id="partnerDaily" hidden><div class="hero-person"><div id="partnerAvatar" class="avatar-frame"><span>?</span></div><div class="hero-person-meta"><span id="partnerName">Your teammate</span><small>This week</small></div></div><div class="score-line"><strong id="partnerNumber">—</strong></div><div class="health-track partner-track"><i id="partnerFill"></i></div><div class="health-caption" id="partnerCaption">Invite someone to compete.</div></div>
-   <div class="weekly-progress"><div class="campaign-header"><span aria-hidden="true">🏁</span> Weekly campaign <small id="campaignCountdown"></small></div><div class="metric-label"><span>My week <button id="trainingDaysBtn" type="button" class="text-btn" title="Choose weekly workout frequency">Set days</button></span><strong id="weeklyPoints">0 / 840</strong></div><div class="week-track"><i id="weekFill"></i></div><p id="frequencySummary" class="week-schedule-note"></p><div id="weekDots" class="day-dots"></div><p id="weekScheduleNote" class="week-schedule-note"></p><button type="button" id="championLabel" class="champion-label champion-action" hidden></button></div><button id="competitionAction" class="text-btn competition-link">Invite a competitor</button>
+   <div class="challenge-line"><span id="challengeName">Consistency challenge</span><small id="weekRange"></small></div>
+   <div class="quest-race" aria-labelledby="raceHeading">
+    <div class="race-head"><div><h3 id="raceHeading"><span aria-hidden="true">⚑</span> Race to 100%</h3><p>Workout completion · bonus XP separate</p></div><div class="race-timer"><small>Ends Sat · ET</small><strong id="raceCountdown">—</strong></div></div>
+    <div id="rankList" class="rank-list race-list" aria-label="Weekly race leaderboard"></div>
+    <div class="race-gap" id="raceGap"><span class="race-gap-icon" aria-hidden="true">ϟ</span><span id="raceGapText"></span></div>
+   </div><button type="button" id="agreementBtn" class="agreement-status" hidden></button>
+   <div class="weekly-progress"><div class="campaign-header"><span aria-hidden="true">🏁</span> Weekly campaign <small id="campaignCountdown"></small></div><div class="metric-label"><span>My weekly points <button id="trainingDaysBtn" type="button" class="text-btn" title="Choose weekly workout frequency">Set days</button></span><strong id="weeklyPoints">0 / 840</strong></div><div class="week-track"><i id="weekFill"></i></div><p id="frequencySummary" class="week-schedule-note"></p><div id="weekDots" class="day-dots"></div><p id="weekScheduleNote" class="week-schedule-note"></p><button type="button" id="championLabel" class="champion-label champion-action" hidden></button></div><button id="competitionAction" class="text-btn competition-link">Invite a competitor</button>
   </article>
  </section>
  <section id="rewardsStrip" class="rewards-strip" hidden><button type="button" id="rewardBtn" class="reward-button"><span class="mini-chest" aria-hidden="true"><i></i></span><span class="reward-button-copy"><strong id="chestTitle">Daily reward chest</strong><small id="chestHint">Complete today’s quest</small></span><span class="reward-arrow" aria-hidden="true">›</span></button><button type="button" id="soundBtn" class="sound-toggle" aria-label="Toggle game sound" aria-pressed="true"><span id="soundIcon" aria-hidden="true">♪</span><span id="soundLabel">Sound on</span></button></section>
@@ -76,5 +80,5 @@
 <dialog id="victoryDialog" class="victory-dialog" aria-labelledby="victoryTitle"><div class="victory-content"><div class="victory-rays" aria-hidden="true"></div><div class="victory-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="victory-medal" aria-hidden="true">🏆</span><p class="victory-kicker" id="victoryWeek"></p><h2 id="victoryTitle">Weekly results</h2><p id="victoryNames" class="victory-names"></p><strong id="victoryPoints" class="victory-points"></strong><p id="victoryDetail" class="victory-detail"></p><button type="button" id="victoryClose" class="button primary">Continue</button></div></dialog>
 <div id="gameFeedback" class="game-feedback" role="status" aria-live="polite" aria-atomic="true" hidden><span class="feedback-spark" aria-hidden="true">✦</span><div><strong id="gameFeedbackTitle"></strong><small id="gameFeedbackDetail"></small></div><div class="reward-particles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <div id="toast" role="status" aria-live="polite" class="toast" hidden></div>
-<script type="module" src="app.js?v=15"></script>
+<script type="module" src="app.js?v=16"></script>
 </body></html>

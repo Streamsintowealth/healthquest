@@ -940,3 +940,59 @@ button:active:not(:disabled){filter:brightness(.94)}
 .landing-loop-arrow{color:#cdbaff;font-size:24px;align-self:center}
 @media(max-width:760px){.public-landing:after{grid-column:1;grid-row:1}.public-landing .landing-content{grid-column:1;grid-row:2}.landing-visual{grid-column:1;grid-row:1;padding:10px;align-items:flex-end}.landing-game-loop{padding:7px 8px;gap:4px;border-radius:11px;width:min(320px,100%)}.landing-loop-step{gap:3px}.landing-loop-icon{width:29px;height:29px;font-size:18px;border-radius:8px}.landing-loop-step strong{font-size:10px}.landing-loop-arrow{font-size:17px}}
 @media(max-width:760px){.public-landing{grid-template-columns:minmax(0,1fr);min-height:0}.public-landing:after{height:155px;min-height:0;background-position:center 19%}.landing-visual{min-height:155px}}
+
+/* V16 — shared weekly quest race, rendered in the existing competition panel. */
+.quest-race{display:grid;gap:8px;min-width:0}
+.race-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.race-head>div:first-child{min-width:0;flex:1}
+.race-head h3{margin:0 0 4px;font-size:15px;font-weight:870;color:#292054;letter-spacing:-.25px;line-height:1.25}
+.race-head h3 span{color:#694ce4;margin-right:2px}
+.race-head p{font-size:10px;line-height:1.35;font-weight:650;color:#68677e}
+.race-timer{min-width:94px;flex-shrink:0;display:grid;gap:2px;border:1px solid #c9baf0;padding:6px 8px;border-radius:9px;background:linear-gradient(140deg,#f7f4ff,#eae3ff);text-align:center}
+.race-timer small{font-size:9px;font-weight:750;color:#605292}
+.race-timer strong{color:#4934b9;font-size:12px;white-space:nowrap;font-weight:850;line-height:1.15;font-variant-numeric:tabular-nums}
+.rank-list.race-list{display:grid;gap:7px;max-height:320px;align-content:start;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;padding:1px 2px 3px 1px}
+.race-row{min-width:0;position:relative;display:grid;gap:6px;border:1px solid #e2deed;background:linear-gradient(125deg,#fbfaff,#f7f6fc);border-radius:11px;padding:9px;box-shadow:0 2px 5px #2417410b}
+.race-row.leader{border-color:#c7b8ee;background:linear-gradient(115deg,#f1ecff,#fcfaff);box-shadow:0 0 0 1px #b8a4ef24}
+.race-row.cleared{border-color:#e9cb83;background:linear-gradient(125deg,#fff8e5,#fffdf8)}
+.race-row.cleared.leader{border-color:#d9b76d;box-shadow:0 0 0 1px #ead18f39}
+.race-row.private-score{border-style:dashed;border-color:#ccc5e3;background:#f9f8fd}
+.race-row.pending-score{border-style:dashed;color:#737187;background:#f7f7fb}
+.race-row-top{display:grid;grid-template-columns:19px 29px minmax(0,1fr) auto;gap:7px;align-items:center;min-width:0}
+.race-place{font-size:13px;line-height:1;color:#7969ae;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
+.race-row.leader .race-place{font-size:17px;color:#ad7e27}
+.race-row .rank-avatar{width:29px;height:29px;font-size:11px;flex-shrink:0}
+.race-name-block{min-width:0;display:grid;gap:2px;align-content:center}
+.race-name{font-weight:850;font-size:13px;color:#242445;line-height:1.2;overflow-wrap:anywhere}
+.race-schedule{color:#6d6b83;font-size:10px;font-weight:650;line-height:1.2}
+.race-score-block{max-width:90px;min-width:0;display:grid;justify-items:end;gap:3px;align-content:center}
+.race-points{font-weight:850;font-size:13px;color:#4430be;font-variant-numeric:tabular-nums;white-space:nowrap}
+.race-tag{border-radius:5px;background:#ece8f9;color:#6653ad;font-size:9px;line-height:1.2;padding:3px 5px;font-weight:800;white-space:nowrap}
+.race-row.leader .race-tag{color:#8d631b;background:#fff0cc;border:1px solid #eacb88;padding:2px 5px}
+.race-meter-line{display:grid;grid-template-columns:minmax(0,1fr) 46px;align-items:center;gap:7px}
+.race-meter{border:1px solid #dcd6eb;border-radius:5px;background:#ece9f5;height:12px;position:relative;overflow:hidden}
+.race-meter i{display:block;position:relative;height:100%;border-radius:4px;background:linear-gradient(90deg,#12b58c,#4de0ac);transition:width .32s ease-out}
+.race-meter:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#ffffff60 calc(10% - 1px) 10%);pointer-events:none}
+.race-row.cleared .race-meter{border-color:#d5b76b;background:#fff0cf}
+.race-row.cleared .race-meter i{background:linear-gradient(90deg,#e2a944,#f5d778,#e1b04e)}
+.race-percent{font-size:15px;line-height:1;color:#148568;text-align:right;font-weight:900;font-variant-numeric:tabular-nums}
+.race-row.cleared .race-percent{color:#926318}
+.race-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 7px;font-size:10px;line-height:1.3}
+.race-progress-label{color:#61667b;font-weight:700}
+.race-row.cleared .race-progress-label{color:#946816;font-weight:850}
+.race-cleared-icon{font-size:12px;color:#b58328}
+.race-bonus{color:#6956ac;font-weight:800;white-space:nowrap}
+.race-private-note,.race-pending-line{font-size:10px;line-height:1.35;font-weight:650;color:#767188}
+.race-pending-line{padding:3px 0 1px}
+.race-gap{display:flex;gap:7px;align-items:center;border:1px solid #e5e1f0;border-radius:9px;background:#f6f5fb;font-size:11px;font-weight:730;line-height:1.4;color:#625c7a;padding:7px 9px}
+.race-gap-icon{font-size:17px;line-height:1;color:#7763c6}
+.race-gap[data-tone="lead"]{background:#fff8e7;border-color:#f0d9a6;color:#805819}
+.race-gap[data-tone="lead"] .race-gap-icon{color:#ac7922}
+.race-gap[data-tone="chase"]{background:#f2effe;color:#5741b9;border-color:#ddd5fc}
+.race-row.newly-cleared{animation:race-clear .85s ease-out both}
+.race-row.newly-cleared .race-meter i:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff9,transparent);animation:race-shine .8s ease-out both}
+@keyframes race-clear{0%{box-shadow:0 0 0 0 #edc35d91}45%{box-shadow:0 0 0 3px #f0d180a9,0 0 14px #f0cc7d62}100%{box-shadow:0 0 0 1px #ead18f39}}
+@keyframes race-shine{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+@media(max-width:720px){.rank-list.race-list{max-height:300px}.race-head h3{font-size:14px}.race-timer{min-width:87px}.race-row{padding:8px;gap:5px}.race-row-top{grid-template-columns:18px 28px minmax(0,1fr) auto;gap:6px}.race-row .rank-avatar{width:28px;height:28px}.race-name{font-size:12px}.race-points{font-size:12px}.race-meter{height:11px}}
+@media(max-width:360px){.race-head p{font-size:9px}.race-timer{min-width:82px;padding:5px 6px}.race-timer strong{font-size:11px}.race-row-top{gap:5px;grid-template-columns:15px 25px minmax(0,1fr) auto}.race-row .rank-avatar{width:25px;height:25px}.race-points{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.race-row.newly-cleared,.race-row.newly-cleared .race-meter i:after{animation:none!important}.race-meter i{transition:none!important}}
