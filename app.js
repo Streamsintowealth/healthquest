@@ -5,6 +5,8 @@ import {avatarChoices,defaultAvatarPrefs,validPrefs,validAvatar,drawAvatar,photo
 
 import {MYSTERY_EPOCH,CLUE_THRESHOLDS,mysteryForWeek,mysteryWeekNumber,unlockedClues,nextClue,cluesFor,mysteryState,submitMystery,mysteryStats,answerMatches} from "./mystery.js?v=18";
 
+import {SIDE_GROUPS,SIDE_CATALOG,SIDE_UNITS,SIDE_MAX_ACTIVE,sideExercise,sideQuests,sideProgress,sideAmount,sideStatus,sideLockEnd,activeSideCount,addSideQuest,changeSideQuest,sideStats,sideRecommendation,suggestedDates,APP_UPDATE_VERSION,UPDATE_NOTES} from "./sidequests.js?v=19";
+
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const fmt=n=>Math.round(n).toLocaleString("en-US");
@@ -127,22 +129,22 @@ function previousCompetitionResult(){
 function navigatePage(page){
  if(!signedIn())return;
  if(page==="mystery"&&activePage!=="mystery"){mysterySelection=null;mysteryFeedback("");}
- activePage=["home","mystery","rewards","progress"].includes(page)?page:"home";
+ activePage=["home","mystery","side","rewards","progress"].includes(page)?page:"home";
  render();
  window.scrollTo?.({top:0,behavior:"auto"});
 }
 function render(){const visible=signedIn();
  if(!visible)activePage="home";
  document.body?.classList.toggle("member-active",visible);
- const atHome=visible&&activePage==="home",atMystery=visible&&activePage==="mystery",atRewards=visible&&activePage==="rewards",atProgress=visible&&activePage==="progress";
- $("publicLanding").hidden=visible;$("memberHero").hidden=!atHome;$("memberFooter").hidden=true;$("signInGate").hidden=visible;$("heroMain").hidden=!atHome;$("dashboard").hidden=!atHome;$("mysteryPage").hidden=!atMystery;$("rewardsPage").hidden=!atRewards;$("progressPage").hidden=!atProgress;$("achievements").hidden=!atProgress;$("rewardsStrip").hidden=!atRewards;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;$("memberNav").hidden=!visible;$("myAvatarBtn").hidden=!visible;
- for(const page of ["home","mystery","rewards","progress"]){const nav=$(page+"Nav");nav.setAttribute("aria-current",activePage===page?"page":"false");}
+ const atHome=visible&&activePage==="home",atMystery=visible&&activePage==="mystery",atSide=visible&&activePage==="side",atRewards=visible&&activePage==="rewards",atProgress=visible&&activePage==="progress";
+ $("publicLanding").hidden=visible;$("memberHero").hidden=!atHome;$("memberFooter").hidden=true;$("signInGate").hidden=visible;$("heroMain").hidden=!atHome;$("dashboard").hidden=!atHome;$("mysteryPage").hidden=!atMystery;$("sidePage").hidden=!atSide;$("rewardsPage").hidden=!atRewards;$("progressPage").hidden=!atProgress;$("achievements").hidden=!atProgress;$("rewardsStrip").hidden=!atRewards;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;$("memberNav").hidden=!visible;$("myAvatarBtn").hidden=!visible;
+ for(const page of ["home","mystery","side","rewards","progress"]){const nav=$(page+"Nav");nav.setAttribute("aria-current",activePage===page?"page":"false");}
  $("syncBadge").textContent=visible?"Cloud account":!configured?"Setup needed":!authResolved?"Connecting…":user&&!user.emailVerified?"Verify email":user?"Loading account":"Sign-in required";
  $("accountBtn").textContent=user?(user.emailVerified?"Account":"Verify email"):"Sign in";
  $("heroTitle").textContent=visible?"Your daily quest":"Health Quest";
  $("gateNote").textContent=!configured?"Connect Firebase to enable secure accounts.":!authResolved?"Connecting securely…":user&&!user.emailVerified?"Verify your email, then sign in again to begin.":user?"Loading your personal dashboard…":"Sign in or create an account to begin your quest.";
  $("gateSignIn").textContent=user?(user.emailVerified?"Account options":"Verify email"):"Sign in / Create account";
- if(!visible){resetMystery();clearReward();$("agreementBtn").hidden=true;$("undoWorkoutBtn").hidden=true;$("frequencySummary").textContent="";$("trainingDaysBtn").textContent="Set days";$("greeting").textContent="Small steps. Stronger together.";$("reminderBanner").hidden=true;
+ if(!visible){resetSide();resetMystery();clearReward();$("agreementBtn").hidden=true;$("undoWorkoutBtn").hidden=true;$("frequencySummary").textContent="";$("trainingDaysBtn").textContent="Set days";$("greeting").textContent="Small steps. Stronger together.";$("reminderBanner").hidden=true;
  for(const key of ["workoutList","workoutFoot","rankList","weekDots","myAvatarBtn","healthNumber","myName","healthCaption","levelNumber","xpLabel","weeklyPoints","challengeName","streak","milestone","milestoneSub","bonusStatus","bonusLabel","xpNext","bonusHint","championLabel","logDateLabel","weekScheduleNote"])$(key).textContent="";
  for(const key of ["healthFill","xpFill","weekFill","milestoneFill"])$(key).style.width="0%";
  $("healthTrack").setAttribute("aria-valuenow","0");$("levelTrack").setAttribute("aria-valuenow","0");$("levelProgressFill").style.width="0%";for(const id of ["rankTitle","dailyQuestState","questPathStatus","questMainTitle","questMainDetail","questMainMark","questBonusDetail","questBonusMark","questChestDetail","questChestMark","campaignCountdown"])$(id).textContent="";$("raceCountdown").textContent="";$("raceGapText").textContent="";$("raceGap").hidden=true;raceStateKey="";racePrior=null;raceFullHtml="";raceFullCount=0;$("viewMoreRace").hidden=true;$("rewardNavDot").hidden=true;$("progressLevel").textContent="";$("progressRank").textContent="";$("progressLifetime").textContent="";$("progressLevelFill").style.width="0%";return}
@@ -196,7 +198,7 @@ function render(){const visible=signedIn();
  const completed=Object.values(records).flatMap(x=>weekDays(x.week).filter(d=>d<=today).map(d=>dailyResult(x,d))).filter(x=>x.complete).length,next=[1,7,30,100,365].find(n=>n>completed);
  $("milestone").textContent=next===1?"First day":next?next+" successful days":"365-day champion";$("milestoneSub").textContent=next?completed+" / "+next+" days complete":"Milestone achieved";$("milestoneFill").style.width=(next?Math.round(100*completed/next):100)+"%";
  $("bonusStatus").textContent=sc.bonus?"+"+sc.bonus+" / 20 XP":"+20 XP available";$("bonusHint").textContent=sc.bonus===20?"Daily bonus complete":loggingDate===today?"Choose bonus challenges":"Edit "+formatDay(loggingDate,{weekday:"short"})+" challenges";$("bonusBtn").classList.toggle("reward-ready",sc.bonus<20);$("bonusBtn").classList.toggle("reward-earned",sc.bonus===20);
- renderGameRewards();renderQuestHUD(w,r,records,dayList);renderMystery(w,wr,records);maybeVictory();checkReminder();
+ renderGameRewards();renderQuestHUD(w,r,records,dayList);renderMystery(w,wr,records);renderSide(w,records);maybeShowUpdate();maybeVictory();checkReminder();
 }
 function dayDialog(date){
  if(!writable()||!weekDays(week).includes(date))return;
@@ -325,10 +327,10 @@ function avatarEditor(){if(!writable())return;let prefs=validPrefs(profile.avata
 $("homeNav").onclick=()=>navigatePage("home");$("mysteryNav").onclick=()=>navigatePage("mystery");$("mysteryPreview").onclick=()=>navigatePage("mystery");$("rewardsNav").onclick=()=>navigatePage("rewards");$("progressNav").onclick=()=>navigatePage("progress");$("myAvatarBtn").onclick=avatarEditor;$("avatarEditText").onclick=avatarEditor;
 function settingsHub(){
  if(!writable())return;
- show("Settings",'<div class="settings-hub"><button id="settingsProfile" class="button outline">Profile & preferences</button><button id="settingsGoals" class="button outline">Edit daily workouts</button><button id="settingsFrequency" class="button outline">Weekly workout days</button>'+(room?'<button id="settingsApprovals" class="button outline">Workout approvals</button>':'')+'<button id="settingsCompetition" class="button outline">Competition & invites</button><button id="settingsReminders" class="button outline">Reminders</button><button id="settingsAccount" class="button outline">Account / sign out</button></div>',"settingsHub");
+ show("Settings",'<div class="settings-hub"><button id="settingsProfile" class="button outline">Profile & preferences</button><button id="settingsGoals" class="button outline">Edit daily workouts</button><button id="settingsFrequency" class="button outline">Weekly workout days</button>'+(room?'<button id="settingsApprovals" class="button outline">Workout approvals</button>':'')+'<button id="settingsSideQuests" class="button outline">Side Quest options</button><button id="settingsWhatsNew" class="button outline">What’s new</button><button id="settingsCompetition" class="button outline">Competition & invites</button><button id="settingsReminders" class="button outline">Reminders</button><button id="settingsAccount" class="button outline">Account / sign out</button></div>',"settingsHub");
  $("settingsProfile").onclick=settings;$("settingsGoals").onclick=goalEditor;$("settingsFrequency").onclick=frequencyDialog;
  if(room)$("settingsApprovals").onclick=agreementDialog;
- $("settingsCompetition").onclick=roomDialog;$("settingsReminders").onclick=reminders;$("settingsAccount").onclick=()=>account();
+ $("settingsCompetition").onclick=roomDialog;$("settingsReminders").onclick=reminders;$("settingsAccount").onclick=()=>account();$("settingsWhatsNew").onclick=()=>showUpdateNotes(false);$("settingsSideQuests").onclick=sideOptions;
 }
 $("settingsBtn").onclick=settingsHub;
 function bonusDialog(){
@@ -619,10 +621,10 @@ function showVictory(manual=false){
  victoryShowing={key,uid:user.uid,epoch:accountEpoch};seenVictories.add(key);vd.showModal();play("victory");return true;
 }
 function maybeVictory(){
- if(!signedIn()||!room||!previousReady.fair||!previousReady.legacy||!previousReady.agreements||dialog.open||$("victoryDialog").open)return;
+ if(!signedIn()||!room||!previousReady.fair||!previousReady.legacy||!previousReady.agreements||dialog.open||$("victoryDialog").open||$("updateDialog").open)return;
  const key=victoryKey();
  if(seenVictories.has(key)||profile.seenVictoryKey===key||!victoryRows().some(x=>x.uid===user.uid)||!competitionResult(victoryRows()).winners.length||victoryTimer)return;
- victoryTimer=setTimeout(()=>{victoryTimer=null;if(signedIn()&&key===victoryKey()&&!dialog.open)showVictory()},600);
+ victoryTimer=setTimeout(()=>{victoryTimer=null;if(signedIn()&&key===victoryKey()&&!dialog.open&&!$("updateDialog").open)showVictory()},600);
 }
 $("championLabel").onclick=()=>showVictory(true);
 $("victoryClose").onclick=()=>$("victoryDialog").close();
@@ -951,5 +953,172 @@ function practiceMystery(key){
  }
  draw();
 }
+
+// V19 — private side quests and version notices.
+let sideSelected={},sideViewKey="",sidePending=false,sideRenderKey="",updateShownKey="",updateQueuedKey="",updateAutomatic=false;
+const sidePageOpen=()=>navigatePage("side");
+$("sideNav").onclick=sidePageOpen;$("sidePreview").onclick=sidePageOpen;$("sideRewardsBtn").onclick=sidePageOpen;
+$("sideCreate").onclick=sideSetup;$("sideOptionsBtn").onclick=sideOptions;$("sideHistoryBtn").onclick=sideHistory;
+function resetSide(){
+ sideSelected={};sideViewKey="";sidePending=false;sideRenderKey="";$("sideQuestList").innerHTML="";$("sideBadges").innerHTML="";$("sidePreviewStatus").textContent="Optional challenges";$("sidePreviewCount").textContent="+";
+ $("sidePreviewFill").style.width="0%";$("sideSummaryCount").textContent="0 / 3 locked";$("sidePreview").hidden=false;$("sideNav").hidden=false;
+ updateAutomatic=false;updateShownKey="";updateQueuedKey="";if($("updateDialog").open)$("updateDialog").close();
+}
+const sideUnitLabel=q=>SIDE_UNITS[q.unit]||q.unit;
+function sideStatusText(q){
+ const t=sideStatus(q,today);
+ return t==="retired"?"Ended for recovery":t==="complete"?"Complete":t==="ended"?"Schedule ended":q.scope==="daily"?"Locked today":"Weekly lock";
+}
+function sideCard(q){
+ const p=sideProgress(q),status=sideStatus(q,today);
+ const date=sideSelected[q.id]&&q.dates.includes(sideSelected[q.id])&&sideSelected[q.id]<=today?sideSelected[q.id]:(q.dates.includes(today)?today:[...q.dates].reverse().find(d=>d<today)||q.dates[0]);
+ const canLog=!q.retired&&date<=today,amount=sideAmount(q,date);
+ const e=esc(q.id),duration=q.scope==="daily"?"Daily":"Weekly";
+ const dates=q.dates.map(d=>'<button type="button" class="side-day" data-side-id="'+e+'" data-side-action="date" data-date="'+d+'" data-state="'+(sideAmount(q,d)>=q.target?"done":d>today?"future":sideAmount(q,d)>0?"partial":"open")+'" aria-pressed="'+(d===date)+'" '+(d>today?'disabled':'')+'><strong>'+(sideAmount(q,d)>=q.target?"✓":d>today?"🔒":"•")+'</strong><small>'+esc(formatDay(d,{weekday:"short"}))+'</small></button>').join("");
+ return '<article class="side-card panel" data-state="'+status+'"><div class="panel-head"><div><span class="side-kicker">'+duration+' quest · '+esc(q.group)+'</span><h2>'+esc(q.name)+'</h2></div><span class="side-lock">'+esc(sideStatusText(q))+'</span></div><div class="side-card-main"><div class="side-ring" style="--side-progress:'+p.percent+'%" role="progressbar" aria-label="'+esc(q.name+' total progress')+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p.percent+'"><span><strong>'+p.percent+'%</strong><small>'+p.completed+'/'+q.dates.length+' days</small></span></div><div class="side-amount"><span>Total</span><strong>'+fmt(p.done)+' / '+fmt(p.total)+'</strong><small>'+esc(sideUnitLabel(q))+' · '+fmt(q.target)+' per planned day</small><span class="side-today">'+esc(date===today?"Today":formatDay(date,{weekday:"short",month:"short",day:"numeric"}))+' · '+fmt(amount)+' / '+fmt(q.target)+'</span></div></div><div class="side-days">'+dates+'</div>'+
+ (canLog?'<div class="side-controls"><button type="button" data-side-action="minus" data-side-id="'+e+'" data-date="'+date+'" aria-label="Subtract '+q.step+' '+esc(sideUnitLabel(q))+'" '+(!amount?'disabled':'')+'>−</button><button type="button" data-side-action="interval" data-side-id="'+e+'" aria-label="Edit quick-add amount" '+(today>sideLockEnd(q)?'disabled':'')+'>'+fmt(q.step)+' ▾</button><button type="button" data-side-action="plus" data-side-id="'+e+'" data-date="'+date+'" aria-label="Add '+q.step+' '+esc(sideUnitLabel(q))+'" '+(amount>=q.target?'disabled':'')+'>+</button><button type="button" class="side-check" data-side-action="check" data-side-id="'+e+'" data-date="'+date+'" aria-pressed="'+(amount>=q.target)+'">'+(amount>=q.target?"✓ Undo":"Check")+'</button></div><div class="side-footer"><button class="text-btn" data-side-action="set" type="button" data-side-id="'+e+'" data-date="'+date+'">Edit logged amount</button>'+(!p.complete&&status==="active"?'<button class="text-btn" data-side-action="retire" type="button" data-side-id="'+e+'">End for recovery</button>':"")+'</div>':q.retired?'<p class="side-note">Logs preserved. No penalty for stopping.</p>':'<p class="side-note">Next planned day: '+esc(formatDay(date,{weekday:"long",month:"short",day:"numeric"}))+'</p>')+'</article>';
+}
+function renderSide(w,records){
+ const key=user.uid+"|"+week;
+ if(sideViewKey!==key){sideViewKey=key;sideSelected={};sidePending=false;sideRenderKey=""}
+ const list=sideQuests(w),active=activeSideCount(w,today),live=list.filter(q=>!q.retired&&today<=sideLockEnd(q)),stats=sideStats(records);
+ const avg=live.length?Math.round(live.reduce((a,q)=>a+sideProgress(q).percent,0)/live.length):0;
+ const shortcut=profile.sideQuestShortcut!==false;
+ $("sidePreview").hidden=!shortcut;$("sideNav").hidden=!shortcut;
+ $("sidePreviewCount").textContent=live.length?avg+"%":"+";
+ $("sidePreviewStatus").textContent=live.length?live.length+" locked · "+live.filter(q=>sideProgress(q).complete).length+" done":"Optional challenges";
+ $("sidePreviewFill").style.width=avg+"%";$("sideWeekRange").textContent=formatDay(week)+" – "+formatDay(shiftDay(week,6))+" · ET";
+ $("sideSummaryCount").textContent=active+" / "+SIDE_MAX_ACTIVE+" locked";$("sideCreate").disabled=active>=SIDE_MAX_ACTIVE||sidePending;
+ const sort=(a,b)=>Number(sideStatus(a,today)!=="active")-Number(sideStatus(b,today)!=="active")||String(b.created).localeCompare(String(a.created));
+ const signature=JSON.stringify([key,today,list,sideSelected,sidePending]);
+ if(signature!==sideRenderKey){
+  sideRenderKey=signature;
+  $("sideQuestList").innerHTML=list.length?([...list].filter(q=>!q.retired&&today<=sideLockEnd(q)).sort(sort).map(sideCard).join("")||'<article class="panel side-empty"><h2>No current quests</h2><p>Choose your next optional challenge.</p></article>')+(list.some(q=>q.retired||today>sideLockEnd(q))?'<details class="side-past"><summary>Earlier challenges this week</summary>'+list.filter(q=>q.retired||today>sideLockEnd(q)).sort(sort).map(sideCard).join("")+'</details>':""):'<article class="panel side-empty"><span aria-hidden="true">⚔</span><h2>No side quests yet</h2><p>Pick an activity, a comfortable target, and the days you want to commit to.</p><button id="sideEmptyCreate" class="button primary" type="button">Choose a challenge</button></article>';
+  if(!list.length)$("sideEmptyCreate").onclick=sideSetup;
+ }
+ $("sideStats").textContent=stats.count+" completed · "+stats.days+" planned days";
+ $("sideBadges").innerHTML=stats.badges.filter(b=>b[3]).map(b=>'<span class="mystery-earned-badge" title="'+esc(b[2])+'">'+b[0]+' '+esc(b[1])+'</span>').join("")||'<span class="mystery-next-badge">🔒 First side quest · complete 1 quest</span>';
+}
+async function saveSide(raw,questId=id()){
+ if(!writable())return null;
+ const key=week,date=today,epoch=accountEpoch;
+ return mutateWeek(w=>{if(key!==week||date!==today||epoch!==accountEpoch)throw Error("The day or account changed. Reopen setup.");return addSideQuest(w,raw,date,questId)},{publish:false,key});
+}
+async function saveSideAction(questId,date,action,value){
+ if(!writable())return null;
+ const key=week,now=today,epoch=accountEpoch;
+ return mutateWeek(w=>{if(key!==week||epoch!==accountEpoch)throw Error("The week or account changed.");return changeSideQuest(w,questId,date,action,value,now)},{publish:false,key});
+}
+$("sideQuestList").addEventListener("click",async e=>{
+ const b=e.target.closest("[data-side-action]");if(!b||b.disabled||sidePending||!signedIn())return;
+ const {sideAction:action,sideId:qId,date}=b.dataset,q=sideQuests(current()).find(q=>q.id===qId);if(!q)return;
+ if(action==="date"){sideSelected[qId]=date;render();return}
+ if(action==="interval"||action==="set"){sideAmountDialog(q,date,action);return}
+ if(action==="retire"){sideEndDialog(q);return}
+ sidePending=true;b.disabled=true;
+ try{
+  const before=sideProgress(q).complete,saved=await saveSideAction(qId,date,action);
+  if(saved){const after=sideProgress(sideQuests(saved.next).find(x=>x.id===qId)).complete;if(!before&&after){play("quest");toast("✦ Side quest complete! Achievement earned.")}}
+ }catch(err){toast(err.message||"Could not save.")}
+ finally{sidePending=false;render()}
+});
+function sideAmountDialog(q,date,action){
+ const interval=action==="interval";
+ show(interval?"Quick-add interval":"Edit logged amount",'<form class="stack" id="sideAmountForm"><p class="form-note">'+esc(q.name)+(interval?" · this changes only your logging buttons, never the locked target.":" · record what you actually completed on "+formatDay(date)+".")+'</p><label>'+ (interval?"Amount per tap":"Completed amount")+'<input id="sideAmountInput" type="number" inputmode="numeric" min="'+(interval?1:0)+'" max="'+q.target+'" step="1" value="'+(interval?q.step:sideAmount(q,date))+'" required></label><button class="button primary" type="submit">Save</button></form>',"sideAmount");
+ $("sideAmountForm").onsubmit=async e=>{e.preventDefault();try{if(await saveSideAction(q.id,date,action,Number($("sideAmountInput").value))){close();toast("Saved.")}}catch(err){toast(err.message)}};
+}
+function sideEndDialog(q){
+ show("End for recovery?",'<p class="form-note">End '+esc(q.name)+' now. Your logged activity remains in history, but the incomplete challenge will no longer count toward side quest achievements. Your fitness score and health bar are unchanged.</p><button id="sideEndConfirm" type="button" class="button primary">End challenge</button><button id="sideEndCancel" type="button" class="button outline">Keep challenge</button>',"sideEnd");
+ $("sideEndCancel").onclick=close;$("sideEndConfirm").onclick=async()=>{try{if(await saveSideAction(q.id,today,"retire")){close();toast("Challenge ended. Recovery comes first.")}}catch(err){toast(err.message)}};
+}
+function sideSetup(){
+ if(!writable())return;
+ if(activeSideCount(current(),today)>=SIDE_MAX_ACTIVE){toast("You already have 3 locked quests.");return}
+ const todayAtOpen=today,key=week,epoch=accountEpoch;
+ const days=weekDays(week).filter(d=>d>=today);
+ const options=SIDE_GROUPS.map(g=>'<optgroup label="'+esc(g)+'">'+SIDE_CATALOG.filter(x=>x.group===g).map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("")+'</optgroup>').join("")+'<option value="custom">Custom challenge</option>';
+ show("Choose a side quest",'<form id="sideSetupForm" class="stack side-setup"><label>Exercise<select id="sideExercise">'+options+'</select></label><div id="sideCustom" class="form-grid" hidden><label>Challenge name<input id="sideCustomName" maxlength="60" placeholder="My challenge"></label><label>Unit<select id="sideCustomUnit">'+Object.entries(SIDE_UNITS).map(([v,l])=>'<option value="'+v+'">'+esc(l)+'</option>').join("")+'</select></label></div><div class="side-segments" role="group" aria-label="Lock duration"><button type="button" id="sideDaily" aria-pressed="true">Today</button><button type="button" id="sideWeekly" aria-pressed="false">This week</button></div><div id="sideSchedule" hidden><label>Choose workout days</label><div class="side-date-choices">'+days.map(d=>'<label><input type="checkbox" data-side-plan-day value="'+d+'"><span>'+esc(formatDay(d,{weekday:"short"}))+'</span></label>').join("")+'</div><p class="form-note" id="sideScheduleNote"></p></div><div class="form-grid"><label>Target per planned day <span id="sideUnit">reps</span><input id="sideTarget" type="number" min="1" max="10000" step="1" inputmode="numeric" placeholder="Your comfortable amount" required></label><label>Quick-add per tap<input id="sideStep" type="number" min="1" max="10000" step="1" inputmode="numeric" required value="5"></label></div><div class="side-total" id="sideSetupTotal">Enter a target</div><details class="side-recommend"><summary>Personalize my recommendation <span>Optional</span></summary><p class="form-note">Age, height and weight are context only; they do not reliably predict exercise capacity. These details are not stored. Suggestions use recent comfortable activity.</p><div class="form-grid side-demographics"><label>Age (years)<input id="sideAge" type="number" inputmode="numeric" min="1" max="120" placeholder="Optional"></label><label>Weight<input id="sideWeight" type="number" inputmode="decimal" step="any" min="1" placeholder="Optional"></label><label>Height<input id="sideHeight" type="number" inputmode="decimal" step="any" min="1" placeholder="Optional"></label><label>Units<select id="sideMeasure"><option>lb / inches</option><option>kg / cm</option></select></label></div><label>Exercise experience<select id="sideExperience"><option value="beginner">New / returning</option><option value="regular">Regular</option><option value="advanced">Experienced</option></select></label><div class="form-grid"><label>Recent comfortable total in one session <span id="sideCapacityUnit">reps</span><input id="sideCapacity" type="number" min="0" max="10000" step="1" inputmode="numeric" placeholder="No max-effort test"></label><label>Amount already in today’s main workout<input id="sideAlready" type="number" min="0" max="10000" step="1" inputmode="numeric" value="0"></label></div><label class="side-checkbox"><input type="checkbox" id="sideLimit"> Pain, injury, medical restriction, or unsure about safety</label><button id="sideSuggest" type="button" class="button outline">Suggest a target</button><div id="sideSuggestion" class="side-suggestion" role="status"></div><p class="form-note">General guidance: <a href="https://www.cdc.gov/healthy-weight-growth/physical-activity/getting-started.html" target="_blank" rel="noopener noreferrer">CDC</a> · <a href="https://www.mayoclinic.org/healthy-lifestyle/fitness/basics/strength-training/hlv-20049447" target="_blank" rel="noopener noreferrer">Mayo Clinic</a>. Rest the same muscle group between strength sessions.</p></details><p class="side-note">Locking protects your chosen target and days until the commitment ends. You can correct logs, change the quick-add amount, or end for recovery. No missed-day makeup is required.</p><label class="side-checkbox"><input id="sideConfirm" type="checkbox" required> I chose a comfortable target that fits my current routine and recovery.</label><button id="sideLockBtn" type="submit" class="button primary">Lock this quest</button></form>',"sideSetup");
+ let scope="daily",recommendation=null;
+ const cat=()=>sideExercise($("sideExercise").value),unit=()=>cat().id==="custom"?$("sideCustomUnit").value:cat().unit;
+ const dayInputs=()=>[...body.querySelectorAll("[data-side-plan-day]")];
+ const selectedDays=()=>scope==="daily"?[todayAtOpen]:dayInputs().filter(e=>e.checked).map(e=>e.value);
+ const setDates=dates=>dayInputs().forEach(e=>e.checked=dates.includes(e.value));
+ const updateTotal=()=>{
+  const n=Number($("sideTarget").value),dates=selectedDays();
+  $("sideSetupTotal").textContent=n>0&&dates.length?fmt(n*dates.length)+" "+SIDE_UNITS[unit()]+" total · "+dates.length+" planned day"+(dates.length===1?"":"s"):"Enter a target and choose days";
+  const d=dates.sort(),consecutive=d.some((x,i)=>i&&shiftDay(d[i-1],1)===x);
+  $("sideScheduleNote").textContent=(cat().kind==="strength"||cat().kind==="impact")&&consecutive?"Consecutive strenuous sessions may limit recovery. Consider spacing the days.":"Choose days that fit your existing workout and recovery.";
+ };
+ const resetSuggestion=()=>{recommendation=null;$("sideSuggestion").innerHTML=""};
+ const setScope=value=>{scope=value;$("sideDaily").setAttribute("aria-pressed",String(scope==="daily"));$("sideWeekly").setAttribute("aria-pressed",String(scope==="weekly"));$("sideSchedule").hidden=scope==="daily";if(scope==="weekly"&&!selectedDays().length)setDates(suggestedDates(todayAtOpen,cat().kind,cat().kind==="gentle"?5:2));updateTotal()};
+ const refreshExercise=()=>{
+  $("sideCustom").hidden=cat().id!=="custom";$("sideCustomName").required=cat().id==="custom";
+  $("sideUnit").textContent=SIDE_UNITS[unit()];$("sideCapacityUnit").textContent=SIDE_UNITS[unit()];
+  $("sideStep").value=cat().step;$("sideCapacity").value="";$("sideAlready").value="0";$("sideTarget").value="";resetSuggestion();
+  // Pre-fill matching planned exercise where recognizable; user may correct it.
+  const norm=v=>String(v).toLowerCase().replace(/[^a-z]/g,"");
+  const match=dayEntry(current(),today).plan?.find(g=>norm(g.name)===norm(cat().name)&&g.unit===unit());
+  if(match)$("sideAlready").value=match.target;
+  setDates(suggestedDates(todayAtOpen,cat().kind,cat().kind==="gentle"?5:2));updateTotal()
+ };
+ $("sideDaily").onclick=()=>setScope("daily");$("sideWeekly").onclick=()=>setScope("weekly");
+ $("sideExercise").onchange=refreshExercise;$("sideCustomUnit").onchange=refreshExercise;
+ $("sideTarget").oninput=updateTotal;dayInputs().forEach(e=>e.onchange=updateTotal);
+ ["sideAge","sideWeight","sideHeight","sideMeasure","sideExperience","sideCapacity","sideAlready","sideLimit"].forEach(k=>$(k).onchange=resetSuggestion);
+ $("sideSuggest").onclick=()=>{
+  recommendation=sideRecommendation({age:$("sideAge").value,capacity:$("sideCapacity").value,already:$("sideAlready").value,experience:$("sideExperience").value,limited:$("sideLimit").checked,exercise:cat().id});
+  $("sideSuggestion").innerHTML='<p>'+esc(recommendation.message)+'</p>'+(recommendation.ok?'<div class="side-suggestion-actions"><button type="button" class="button outline small" id="sideLight">Light · '+recommendation.light+' '+SIDE_UNITS[unit()]+'</button><button type="button" class="button outline small" id="sideModerate">Comfortable · '+recommendation.moderate+' '+SIDE_UNITS[unit()]+'</button></div>':"");
+  if(recommendation.ok){const use=amount=>{$("sideTarget").value=amount;setDates(suggestedDates(todayAtOpen,cat().kind,recommendation.days));updateTotal()};$("sideLight").onclick=()=>use(recommendation.light);$("sideModerate").onclick=()=>use(recommendation.moderate)}
+ };
+ $("sideSetupForm").onsubmit=async e=>{
+  e.preventDefault();if(today!==todayAtOpen||week!==key||epoch!==accountEpoch){toast("The day or account changed. Reopen setup.");close();return}
+  if(!$("sideConfirm").checked)return;
+  const raw={exercise:cat().id,name:$("sideCustomName").value,unit:unit(),scope,dates:selectedDays(),target:Number($("sideTarget").value),step:Number($("sideStep").value)};
+  if($("sideLimit").checked){toast("For safety, do not lock an exercise while reporting pain, injury, or uncertainty. Choose an appropriate activity with professional guidance.");return}
+  $("sideLockBtn").disabled=true;
+  try{if(await saveSide(raw)){close();toast("Side quest locked!");play("goal")}}catch(err){toast(err.message||"Could not save challenge.");$("sideLockBtn").disabled=false}
+ };
+ refreshExercise();
+}
+function sideOptions(){
+ if(!writable())return;
+ show("Side quest options",'<p class="form-note">Side quests are optional and private. You can hide their home shortcut and navigation tab; the Rewards page always provides access.</p><label class="side-checkbox"><input id="sideShortcutToggle" type="checkbox" '+(profile.sideQuestShortcut!==false?"checked":"")+'> Show Side Quests on home and navigation</label><button id="sideOptionsSave" class="button primary" type="button">Save preference</button>',"sideOptions");
+ $("sideOptionsSave").onclick=async()=>{if(await saveProfile({...profile,sideQuestShortcut:$("sideShortcutToggle").checked})){close();toast("Preference saved.")}};
+}
+function sideHistory(){
+ if(!writable())return;
+ const stats=sideStats(allWeeks()),history=Object.values(allWeeks()).flatMap(w=>sideQuests(w).map(q=>({...q,week:w.week}))).sort((a,b)=>String(b.created).localeCompare(String(a.created)));
+ show("Side Quest history",'<p class="form-note">'+stats.count+' completed · '+stats.days+' planned days · '+stats.categories+' categories. Separate from fitness XP.</p><div class="mystery-badges-grid">'+stats.badges.map(b=>'<div class="mystery-badge-card '+(b[3]?"earned":"locked")+'"><span>'+(b[3]?b[0]:"🔒")+'</span><strong>'+esc(b[1])+'</strong><small>'+esc(b[2])+'</small></div>').join("")+'</div><details class="side-history" open><summary>Recent challenges</summary>'+(history.length?history.slice(0,30).map(q=>{const p=sideProgress(q);return '<div class="side-history-row"><div><strong>'+esc(q.name)+'</strong><small>'+esc(formatDay(q.created))+' · '+esc(sideStatusText(q))+'</small></div><strong>'+p.percent+'%</strong></div>'}).join(""):'<p class="form-note">No challenges yet.</p>')+'</details>',"sideHistory");
+}
+// One automatic notice per version and verified account, not on every workout.
+function showUpdateNotes(automatic=false){
+ if(!signedIn())return;
+ if(!automatic&&dialog.open)close();
+ const key=user.uid+"|"+APP_UPDATE_VERSION;
+ if(automatic){if(updateShownKey===key||Number(profile.lastSeenUpdate||0)>=APP_UPDATE_VERSION||dialog.open||$("victoryDialog").open||$("updateDialog").open)return;updateShownKey=key}
+ updateAutomatic=automatic||Number(profile.lastSeenUpdate||0)<APP_UPDATE_VERSION;
+ const notes=automatic?UPDATE_NOTES.slice(0,1):UPDATE_NOTES;
+ $("updateTitle").textContent=automatic?"What's new in V"+APP_UPDATE_VERSION:"Health Quest updates";
+ $("updateBody").innerHTML=notes.map(v=>'<section class="update-release"><div class="update-version-mark">V'+v.version+'</div><div><h3>'+esc(v.title)+'</h3><ul>'+v.items.map(i=>'<li>'+esc(i)+'</li>').join("")+'</ul></div></section>').join("");
+ $("updateDone").textContent=automatic?"Let's go":"Done";
+ if(!$("updateDialog").open)$("updateDialog").showModal();
+}
+function maybeShowUpdate(){
+ if(!signedIn()||Number(profile.lastSeenUpdate||0)>=APP_UPDATE_VERSION||updateShownKey===user.uid+"|"+APP_UPDATE_VERSION)return;
+ const epoch=accountEpoch,key=user.uid+"|"+APP_UPDATE_VERSION;
+ if(updateQueuedKey===key)return;updateQueuedKey=key;
+ setTimeout(()=>{if(updateQueuedKey===key)updateQueuedKey="";if(epoch===accountEpoch&&signedIn())showUpdateNotes(true)},350);
+}
+function dismissUpdate(){
+ if($("updateDialog").open)$("updateDialog").close();
+}
+dialog.addEventListener("close",()=>{if(signedIn())maybeShowUpdate()});
+$("updateClose").onclick=dismissUpdate;$("updateDone").onclick=dismissUpdate;
+$("updateDialog").addEventListener("close",()=>{
+ if(updateAutomatic&&signedIn()){
+  updateAutomatic=false;
+  if(Number(profile.lastSeenUpdate||0)<APP_UPDATE_VERSION)void saveProfile({...profile,lastSeenUpdate:APP_UPDATE_VERSION});
+ }
+});
 
 render();setupFirebase();setInterval(updateClock,15000);window.addEventListener("focus",updateClock);
