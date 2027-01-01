@@ -5,9 +5,9 @@ import {avatarChoices,defaultAvatarPrefs,validPrefs,validAvatar,drawAvatar,photo
 
 import {MYSTERY_EPOCH,CLUE_THRESHOLDS,mysteryForWeek,mysteryWeekNumber,unlockedClues,nextClue,cluesFor,mysteryState,submitMystery,mysteryStats,answerMatches} from "./mystery.js?v=18";
 
-import {SIDE_GROUPS,SIDE_CATALOG,SIDE_UNITS,SIDE_MAX_ACTIVE,sideExercise,sideQuests,sideProgress,sideAmount,sideStatus,sideLockEnd,activeSideCount,addSideQuest,changeSideQuest,sideStats,sideRecommendation,suggestedDates,APP_UPDATE_VERSION,UPDATE_NOTES} from "./sidequests.js?v=20";
+import {SIDE_GROUPS,SIDE_CATALOG,SIDE_UNITS,SIDE_MAX_ACTIVE,sideExercise,sideQuests,sideProgress,sideAmount,sideStatus,sideLockEnd,activeSideCount,addSideQuest,changeSideQuest,sideStats,sideRecommendation,suggestedDates,APP_UPDATE_VERSION,UPDATE_NOTES} from "./sidequests.js?v=20.1";
 
-import {NUTRIENTS,MEALS,FOOD_LIBRARY,FOOD_CATEGORIES,searchFoods,normalizeNutrients,scaleNutrients,entryNutrients,foodEntries,saveFood,removeFood,nutritionTotals,searchUSDA} from "./nutrition.js?v=20";
+import {NUTRIENTS,MEALS,FOOD_LIBRARY,FOOD_CATEGORIES,searchFoods,normalizeNutrients,scaleNutrients,entryNutrients,foodEntries,saveFood,removeFood,nutritionTotals,searchUSDA,portionChoices,recentFoods,previousMeals,repeatMeal} from "./nutrition.js?v=20.1";
 
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -1129,7 +1129,7 @@ let nutritionDate="",nutritionLastToday="",nutritionOwner="",nutritionRenderKey=
 const nutritionOpen=()=>navigatePage("nutrition");
 $("nutritionNav").onclick=nutritionOpen;$("nutritionPreview").onclick=nutritionOpen;$("nutritionRewardsBtn").onclick=nutritionOpen;
 $("nutritionOptions").onclick=nutritionOptions;$("nutritionAdd").onclick=()=>foodSearchDialog(nutritionDate||today);
-$("nutritionHistory").onclick=nutritionHistory;
+$("nutritionHistory").onclick=nutritionHistory;$("nutritionRepeat").onclick=()=>repeatMealDialog(nutritionDate||today);
 const nutrientMeta=k=>NUTRIENTS.find(x=>x[0]===k);
 function nutrientNumber(x,k){if(x===null||x===undefined)return "—";const decimals=k==="kcal"||["sodium","potassium","calcium","vitA"].includes(k)?0:1;return Number(x).toLocaleString("en-US",{maximumFractionDigits:decimals})}
 function totalLabel(t,k){
@@ -1137,11 +1137,11 @@ function totalLabel(t,k){
  return nutrientNumber(t.value,k)+(t.known<t.total?"*":"");
 }
 function resetNutrition(){
- nutritionSearchAbort?.abort();nutritionSearchAbort=null;nutritionRequest++;nutritionDate="";nutritionOwner="";nutritionLastToday="";nutritionRenderKey="";
+ nutritionSearchAbort?.abort();nutritionSearchAbort=null;nutritionRequest++;nutritionDate="";nutritionOwner="";nutritionLastToday="";nutritionRenderKey="";$("nutritionAdvanced").open=false;
  $("nutritionSummary").innerHTML="";$("nutritionMicros").innerHTML="";$("nutritionMealList").innerHTML="";$("nutritionEntryCount").textContent="0 entries";$("nutritionKnownLabel").textContent="";$("nutritionPreview").hidden=true;$("nutritionNav").hidden=false;
 }
 function renderNutrition(records){
- if(nutritionOwner!==user.uid){nutritionOwner=user.uid;nutritionDate=today;nutritionLastToday=today;nutritionRenderKey=""}
+ if(nutritionOwner!==user.uid){nutritionOwner=user.uid;nutritionDate=today;nutritionLastToday=today;nutritionRenderKey="";$("nutritionAdvanced").open=false}
  if(!nutritionDate||nutritionDate>today||nutritionDate===nutritionLastToday&&today!==nutritionLastToday)nutritionDate=today;
  nutritionLastToday=today;
  $("nutritionNav").hidden=profile.nutritionNavVisible===false;
@@ -1150,10 +1150,10 @@ function renderNutrition(records){
  $("nutritionDayLabel").textContent=date===today?"Today":formatDay(date,{weekday:"long"});
  $("nutritionDayDate").textContent=formatDay(date,{month:"short",day:"numeric",year:"numeric"});
  $("nutritionDateInput").value=date;$("nutritionDateInput").max=today;
- $("nutritionNext").disabled=date>=today;$("nutritionToday").disabled=date===today;
+ $("nutritionNext").disabled=date>=today;$("nutritionToday").disabled=date===today;$("nutritionToday").hidden=date===today;
  const signature=JSON.stringify([date,entries]);if(signature===nutritionRenderKey)return;nutritionRenderKey=signature;
  $("nutritionEntryCount").textContent=entries.length+" "+(entries.length===1?"entry":"entries");
- $("nutritionSummary").innerHTML= '<div class="nutrition-calories"><small>Logged energy</small><strong>'+totalLabel(totals.kcal,"kcal")+'</strong><span>kcal</span></div><div class="nutrition-macros">'+[["protein","Protein"],["carbs","Carbs"],["fat","Fat"]].map(([k,label])=>'<div class="nutrition-macro" data-nutrient="'+k+'"><small>'+label+'</small><strong>'+totalLabel(totals[k],k)+'</strong><span>g</span></div>').join("")+'</div>' +(["kcal","protein","carbs","fat"].some(k=>totals[k].known>0&&totals[k].known<totals[k].total)?'<small class="nutrition-partial-note">* Partial total; some entries have unknown values.</small>':"");
+ $("nutritionSummary").innerHTML= '<div class="nutrition-calories"><small>Calories logged</small><strong>'+totalLabel(totals.kcal,"kcal")+'</strong><span>kcal</span></div><div class="nutrition-macros">'+[["protein","Protein"],["carbs","Carbs"],["fat","Fat"]].map(([k,label])=>'<div class="nutrition-macro" data-nutrient="'+k+'"><div class="nutrition-ring"><strong>'+totalLabel(totals[k],k)+'</strong><span>g</span></div><small>'+label+'</small></div>').join("")+'</div>' +(["kcal","protein","carbs","fat"].some(k=>totals[k].known>0&&totals[k].known<totals[k].total)?'<small class="nutrition-partial-note">* Partial total; some entries have unknown values.</small>':"");
  $("nutritionKnownLabel").textContent=entries.length?NUTRIENTS.filter(([k])=>totals[k].known>0).length+" reported":"No entries";
  $("nutritionMicros").innerHTML=NUTRIENTS.slice(4).map(([k,label,unit])=>'<div class="nutrition-nutrient-row"><span>'+esc(label)+'</span><strong>'+totalLabel(totals[k],k)+(totals[k].known?" "+esc(unit):"")+'</strong></div>').join("")+'<p class="form-note">— Not reported. * Partial totals: one or more entries have unknown values.</p>';
  $("nutritionMealList").innerHTML=entries.length?MEALS.map(meal=>{
@@ -1164,8 +1164,8 @@ function renderNutrition(records){
    const amount=Number(entry.amount).toLocaleString("en-US",{maximumFractionDigits:2})+(entry.basis==="100g"?" g":entry.amount===1?" serving":" servings");
    return '<button type="button" class="nutrition-food-row" data-food-id="'+esc(entry.id)+'" aria-label="Edit '+esc(entry.name)+'"><div><strong>'+esc(entry.name)+'</strong><small>'+esc(amount)+' · '+esc(entry.source==="USDA FoodData Central"?"USDA":entry.source==="Offline reference estimate"?"Estimate":"Manual")+'</small></div><span>'+nutrientNumber(n.kcal,"kcal")+(n.kcal===null?"":" kcal")+'</span><span aria-hidden="true">›</span></button>';
   }).join("")+'</div>';
- }).join(""):'<div class="nutrition-empty"><span aria-hidden="true">♧</span><h3>No meals logged for this day</h3><p>Use the food library or enter a nutrition label.</p><button id="nutritionEmptyAdd" class="button outline small" type="button">Log a food</button></div>';
- if(!entries.length)$("nutritionEmptyAdd").onclick=()=>foodSearchDialog(date);
+ }).join(""):'<div class="nutrition-empty"><h3>No foods logged yet</h3><p>Tap Log food to begin.</p></div>';
+
 }
 function setNutritionDate(date){
  if(!signedIn()||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today)return;
@@ -1189,39 +1189,53 @@ async function deleteNutritionEntry(date,entryId){
  if(!writable())return null;const epoch=accountEpoch;
  return mutateWeek(w=>{if(epoch!==accountEpoch)throw Error("Account changed.");return removeFood(w,date,today,entryId)},{publish:false,key:weekStart(date)});
 }
+function portionText(e){
+ return Number(e.amount).toLocaleString("en-US",{maximumFractionDigits:2})+(e.basis==="100g"?" g":e.amount===1?" serving":" servings");
+}
 function foodSearchDialog(date){
  if(!writable()||date>today)return;
  nutritionSearchAbort?.abort();const epoch=accountEpoch;
- let candidates=[],online=false;
- show("Log food · "+formatDay(date),'<div class="stack nutrition-search"><label>Search food<input id="foodQuery" type="search" placeholder="Chicken, rice, apple…" maxlength="100" autocomplete="off"></label><div class="nutrition-search-actions"><select id="foodCategory" aria-label="Food category"><option value="All">All foods</option>'+FOOD_CATEGORIES.map(c=>'<option>'+esc(c)+'</option>').join("")+'</select><button id="foodOnlineSearch" class="button outline small" type="button">Search USDA</button><button id="foodManual" class="button outline small" type="button">Manual entry</button></div><p id="foodSearchNote" class="form-note">81 offline food estimates. Online search sends only your search words to USDA using its limited public demo lookup.</p><div id="foodSearchResults" class="nutrition-search-results"></div><p class="form-note">Choose the preparation that matches your meal. <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer">FoodData Central reference</a></p></div>',"foodSearch");
+ const recent=recentFoods(allWeeks(),date);
+ let candidates=[],online=false,busy=false;
+ show("Log food",'<div class="stack nutrition-search"><label class="sr-only" for="foodQuery">Search food</label><input id="foodQuery" type="search" placeholder="Search food (e.g. chicken or rice)" maxlength="100" autocomplete="off"><p id="foodSearchNote" class="form-note"></p><div id="foodSearchResults" class="nutrition-search-results"></div><div class="nutrition-more-search"><button id="foodOnlineSearch" class="text-btn" type="button">Search more foods (USDA)</button><button id="foodManual" class="text-btn" type="button">Enter nutrition label</button></div><p class="form-note">Online search sends your search terms to USDA (limited public lookup).</p></div>',"foodSearch");
  const display=list=>{
-  candidates=list;const el=$("foodSearchResults");
-  el.innerHTML=list.length?list.map((f,i)=>'<button type="button" class="nutrition-search-result" data-food-index="'+i+'"><span><strong>'+esc(f.name)+'</strong><small>'+esc(online?(f.detail||f.source):f.category)+' · per 100 g</small></span><span>'+nutrientNumber(f.nutrients.kcal,"kcal")+(f.nutrients.kcal===null?"":" kcal")+'</span><span aria-hidden="true">›</span></button>').join(""):'<p class="form-note">No matching food. Try a shorter search or enter values manually.</p>';
+  candidates=list;
+  $("foodSearchResults").innerHTML=list.length?list.map((f,i)=>{
+   const isRecent=f.recent===true,portion=isRecent?f.amount:f.portion||100,n=entryNutrients({...f,amount:portion});
+   const info=isRecent?portionText(f)+" · "+f.meal:portion+" g reference · "+(online?"USDA":"Estimate");
+   return '<div class="nutrition-result-wrap"><button type="button" class="nutrition-search-result" data-food-index="'+i+'"><span><strong>'+esc(f.name)+'</strong><small>'+esc(info)+'</small></span><span>'+nutrientNumber(n.kcal,"kcal")+(n.kcal===null?"":" kcal")+'</span><span aria-hidden="true">›</span></button>'+(isRecent?'<button class="nutrition-quick-add" type="button" data-quick-index="'+i+'" aria-label="Log '+esc(f.name)+', '+esc(portionText(f))+', '+esc(f.meal)+'">+</button>':"")+'</div>';
+  }).join(""):'<p class="form-note">No matching food. Search USDA or enter a label below.</p>';
  };
  const local=()=>{
   nutritionSearchAbort?.abort();nutritionRequest++;online=false;$("foodOnlineSearch").disabled=false;
-  const q=$("foodQuery").value,cat=$("foodCategory").value;
-  display(searchFoods(q,cat||"All",81));$("foodSearchNote").textContent="Offline reference estimates · "+candidates.length+" matching foods. Select a portion or use manual entry.";
+  const q=$("foodQuery").value.trim();
+  const library=searchFoods(q,"All",q?30:8);
+  const saved=recent.filter(f=>!q||f.name.toLowerCase().includes(q.toLowerCase())).map(f=>({...f,recent:true}));
+  display([...saved,...library]);$("foodSearchNote").textContent=q?"Choose a match":saved.length?"Frequently logged · tap + to repeat the same portion and meal":"Common foods";
  };
- $("foodQuery").oninput=local;$("foodCategory").onchange=local;
+ $("foodQuery").oninput=local;
  $("foodManual").onclick=()=>{nutritionSearchAbort?.abort();nutritionRequest++;foodEntryDialog(date,{name:$("foodQuery").value,nutrients:{},basis:"serving",source:"Manual label or estimate",amount:1,meal:"Other"},false)};
- $("foodSearchResults").onclick=e=>{
-  const b=e.target.closest("[data-food-index]");if(!b||epoch!==accountEpoch)return;
-  const found=candidates[Number(b.dataset.foodIndex)];if(!found)return;
+ $("foodSearchResults").onclick=async e=>{
+  if(epoch!==accountEpoch||busy)return;
+  const quick=e.target.closest("[data-quick-index]"),b=e.target.closest("[data-food-index]");
+  const found=candidates[Number(quick?.dataset.quickIndex??b?.dataset.foodIndex)];if(!found)return;
   nutritionSearchAbort?.abort();nutritionRequest++;
-  foodEntryDialog(date,{...found,amount:found.portion||100,meal:"Other"},false);
+  if(quick&&found.recent){
+   busy=true;quick.disabled=true;
+   try{if(await saveNutritionEntry(date,found)){if(epoch===accountEpoch&&activeDialog==="foodSearch"&&dialog.open)close();toast("Food logged. Tap its meal entry to edit or remove.")}}
+   catch(err){toast(err.message||"Unable to save food.")}
+   finally{busy=false;quick.disabled=false}
+  }else foodEntryDialog(date,{...found,amount:found.recent?found.amount:found.portion||100,meal:found.recent?found.meal:"Other"},false);
  };
  $("foodOnlineSearch").onclick=async()=>{
-  const query=$("foodQuery").value.trim();if(query.length<2){$("foodSearchNote").textContent="Enter at least two characters for online search.";return}
+  const query=$("foodQuery").value.trim();if(query.length<2){$("foodSearchNote").textContent="Type at least two characters first.";return}
   nutritionSearchAbort?.abort();const controller=new AbortController();nutritionSearchAbort=controller;const request=++nutritionRequest;
-  $("foodOnlineSearch").disabled=true;$("foodSearchNote").textContent="Searching USDA FoodData Central…";
+  $("foodOnlineSearch").disabled=true;$("foodSearchNote").textContent="Searching USDA…";
   const timer=setTimeout(()=>controller.abort(),12000);
   const alive=()=>epoch===accountEpoch&&request===nutritionRequest&&activeDialog==="foodSearch"&&dialog.open;
-  try{
-   const list=await searchUSDA(query,controller.signal);
-   if(!alive())return;online=true;display(list);$("foodSearchNote").textContent=list.length+" USDA matches · reported per 100 g. Confirm preparation and portion.";
-  }catch(err){if(alive()){$("foodSearchNote").textContent=err.name==="AbortError"?"Online lookup timed out. Offline search and manual entry are available.":err.message||"Online lookup unavailable.";}}
-  finally{clearTimeout(timer);if(alive())$("foodOnlineSearch").disabled=false;}
+  try{const list=await searchUSDA(query,controller.signal);if(!alive())return;online=true;display(list);$("foodSearchNote").textContent=list.length+" USDA matches";}
+  catch(err){if(alive())$("foodSearchNote").textContent=err.name==="AbortError"?"Lookup timed out. Try offline search.":err.message||"Online lookup unavailable."}
+  finally{clearTimeout(timer);if(alive())$("foodOnlineSearch").disabled=false}
  };
  local();
 }
@@ -1230,7 +1244,11 @@ function foodEntryDialog(date,raw,editing){
  const epoch=accountEpoch,entryId=editing?raw.id:id(),initial=normalizeNutrients(raw.nutrients);
  const source=raw.source||"Manual label or estimate",basis=raw.basis==="serving"?"serving":"100g";
  const field=([k,label,unit])=>'<label>'+esc(label)+' <small>'+esc(unit)+'</small><input type="number" data-nutrient-key="'+k+'" min="0" max="10000000" step="any" inputmode="decimal" placeholder="Unknown" value="'+(initial[k]===null?"":initial[k])+'"></label>';
- show(editing?"Edit food entry":"Confirm food & portion",'<form id="foodEntryForm" class="stack nutrition-entry-form"><label>Food name<input id="foodName" required maxlength="100" value="'+esc(raw.name||"")+'" placeholder="Food or meal"></label><div class="form-grid"><label>Meal<select id="foodMeal">'+MEALS.map(m=>'<option '+(m===(raw.meal||"Other")?"selected":"")+'>'+esc(m)+'</option>').join("")+'</select></label><label>Nutrition values are per<select id="foodBasis"><option value="100g" '+(basis==="100g"?"selected":"")+'>100 grams</option><option value="serving" '+(basis==="serving"?"selected":"")+'>One serving</option></select></label></div><div class="form-grid"><label id="foodAmountLabel">Portion amount<input id="foodAmount" type="number" step="any" min="0.01" max="'+(basis==="100g"?10000:100)+'" inputmode="decimal" required value="'+esc(raw.amount||1)+'"></label><div class="food-source"><small>Source</small><strong>'+esc(source)+'</strong>'+(raw.fdcId?'<a href="https://fdc.nal.usda.gov/food-details/'+Number(raw.fdcId)+'/nutrients" target="_blank" rel="noopener noreferrer">View USDA entry</a>':"")+'</div></div><div id="foodPortionPreview" class="food-portion-preview" aria-live="polite"></div><div id="foodCoreFields" class="form-grid">'+NUTRIENTS.slice(0,4).map(field).join("")+'</div><details class="nutrition-micros-entry"><summary>Fiber, sugar, minerals & vitamins</summary><div class="form-grid">'+NUTRIENTS.slice(4).map(field).join("")+'</div></details><p class="form-note">Enter label or estimated values for the selected basis. Leave missing values blank; they remain unknown. If you change the basis, enter matching values.</p><button id="foodSave" class="button primary" type="submit">'+(editing?"Save changes":"Save food")+'</button>'+(editing?'<button id="foodDelete" type="button" class="button outline">Remove entry</button>':'<button id="foodSearchBack" class="button outline" type="button">Back to search</button>')+'</form>',"foodEntry");
+ const manual=source==="Manual label or estimate",ref=raw.portion||raw.amount||1;
+ const preset=portionChoices(basis,ref);
+ show(editing?"Edit food":manual?"Enter food":"Add food",'<form id="foodEntryForm" class="stack nutrition-entry-form">'+(!manual?'<h3 class="food-selected-name">'+esc(raw.name)+'</h3>':"")+'<label>Meal<select id="foodMeal">'+MEALS.map(m=>'<option '+(m===(raw.meal||"Other")?"selected":"")+'>'+esc(m)+'</option>').join("")+'</select></label><div id="foodPortionPreview" class="food-portion-preview" aria-live="polite"></div><label id="foodAmountLabel">Portion amount<input id="foodAmount" type="number" step="any" min="0.01" max="'+(basis==="100g"?10000:100)+'" inputmode="decimal" required value="'+esc(raw.amount||1)+'"></label><div id="foodPortionChoices" class="food-portion-choices">'+preset.map(p=>'<button type="button" class="button outline small" data-portion="'+p.amount+'">'+({0.5:"½",1:"1",1.5:"1½",2:"2"}[p.mult])+'×<small>'+esc(p.amount)+(basis==="100g"?" g":p.amount===1?" serving":" servings")+'</small></button>').join("")+'</div><small id="foodReferenceNote" class="form-note">'+(basis==="100g"?"Reference portion: "+esc(ref)+" g. Adjust to your actual portion.":"Adjust to your actual number of servings.")+'</small><details class="food-advanced" '+(manual?"open":"")+'><summary>'+(manual?"Nutrition label":"Advanced · Edit values")+'</summary><div class="stack"><label>Food name<input id="foodName" required maxlength="100" value="'+esc(raw.name||"")+'" placeholder="Food or meal"></label><label>Nutrition values are per<select id="foodBasis"><option value="100g" '+(basis==="100g"?"selected":"")+'>100 grams</option><option value="serving" '+(basis==="serving"?"selected":"")+'>One serving</option></select></label><div id="foodCoreFields" class="form-grid">'+NUTRIENTS.slice(0,4).map(field).join("")+'</div><details class="nutrition-micros-entry"><summary>Other nutrients</summary><div class="form-grid">'+NUTRIENTS.slice(4).map(field).join("")+'</div></details><p class="form-note">Leave unknown values blank. Changing the basis requires new values.</p></div></details><div class="nutrition-entry-source">'+esc(source)+(raw.fdcId?' · <a href="https://fdc.nal.usda.gov/food-details/'+Number(raw.fdcId)+'/nutrients" target="_blank" rel="noopener noreferrer">Source</a>':"")+'</div><button id="foodSave" class="button primary" type="submit">'+(editing?"Save changes":"Log food")+'</button>'+(editing?'<button id="foodDelete" type="button" class="text-btn">Remove entry</button>':'<button id="foodSearchBack" class="text-btn" type="button">Back to search</button>')+'</form>',"foodEntry");
+ const presetWrap=$("foodPortionChoices");
+ presetWrap.onclick=e=>{const b=e.target.closest("[data-portion]");if(b){$("foodAmount").value=b.dataset.portion;preview()}};
  const fields=()=>[...body.querySelectorAll("[data-nutrient-key]")];
  const values=()=>normalizeNutrients(Object.fromEntries(fields().map(e=>[e.dataset.nutrientKey,e.value])));
  const preview=()=>{
@@ -1242,7 +1260,7 @@ function foodEntryDialog(date,raw,editing){
  };
  $("foodBasis").onchange=()=>{
   // Switching basis changes the meaning, so do not silently use the old values.
-  fields().forEach(e=>e.value="");$("foodAmount").value=$("foodBasis").value==="100g"?100:1;preview()
+  fields().forEach(e=>e.value="");$("foodAmount").value=$("foodBasis").value==="100g"?100:1;presetWrap.hidden=true;$("foodReferenceNote").hidden=true;preview()
  };
  $("foodAmount").oninput=preview;fields().forEach(e=>e.oninput=preview);
  $("foodEntryForm").onsubmit=async e=>{
@@ -1261,15 +1279,33 @@ function foodEntryDialog(date,raw,editing){
  else $("foodSearchBack").onclick=()=>foodSearchDialog(date);
  preview();
 }
+async function saveRepeatedMeal(date,entries,ids=entries.map(()=>id())){
+ if(!writable())return null;const epoch=accountEpoch;
+ return mutateWeek(w=>{if(epoch!==accountEpoch)throw Error("Account changed.");return repeatMeal(w,date,today,entries,ids)},{publish:false,key:weekStart(date)});
+}
+function repeatMealDialog(date){
+ if(!writable())return;
+ const meals=previousMeals(allWeeks(),date),epoch=accountEpoch;
+ show("Repeat a previous meal",'<p class="form-note">Copy foods and portions from a past meal to '+esc(formatDay(date))+'.</p><div class="nutrition-history-list">'+(meals.length?meals.map((m,i)=>'<button type="button" class="nutrition-food-row" data-repeat-index="'+i+'"><span><strong>'+esc(m.meal)+' · '+esc(formatDay(m.date,{month:"short",day:"numeric"}))+'</strong><small>'+esc(m.entries.map(e=>e.name).join(", "))+'</small></span><span aria-hidden="true">›</span></button>').join(""):'<p class="form-note">No previous meals yet.</p>')+'</div>',"repeatMeal");
+ body.querySelectorAll("[data-repeat-index]").forEach(b=>b.onclick=()=>{
+  const m=meals[Number(b.dataset.repeatIndex)];if(!m||epoch!==accountEpoch)return;
+  show("Repeat "+m.meal+"?",'<div class="nutrition-history-list">'+m.entries.map(e=>'<div class="nutrition-repeat-item"><strong>'+esc(e.name)+'</strong><small>'+esc(portionText(e))+'</small></div>').join("")+'</div><p class="form-note">Adds '+m.entries.length+' entries to '+esc(formatDay(date))+'. Existing foods are kept.</p><button id="nutritionRepeatConfirm" class="button primary" type="button">Add meal</button><button id="nutritionRepeatBack" class="text-btn" type="button">Back</button>',"repeatConfirm");
+  $("nutritionRepeatBack").onclick=()=>repeatMealDialog(date);
+  const button=$("nutritionRepeatConfirm"),ids=m.entries.map(()=>id());
+  button.onclick=async()=>{if(button.disabled||epoch!==accountEpoch)return;button.disabled=true;try{if(await saveRepeatedMeal(date,m.entries,ids)){if(activeDialog==="repeatConfirm")close();toast("Meal added.")}}catch(err){toast(err.message)}finally{button.disabled=false}};
+ });
+}
 function nutritionHistory(){
  if(!writable())return;
- const records=allWeeks(),dates=[...new Set([...Object.values(records).flatMap(w=>Object.entries(w.nutrition||{}).filter(([,entries])=>Array.isArray(entries)&&entries.length).map(([d])=>d)),...Array.from({length:7},(_,i)=>shiftDay(today,-i))])].filter(d=>d<=today).sort().reverse().slice(0,60);
- show("Nutrition history",'<p class="form-note">Choose a day to review or edit its food journal. Use the calendar for earlier dates.</p><div class="nutrition-history-list">'+dates.map(d=>{const count=foodEntries(records[weekStart(d)],d).length;return '<button type="button" class="nutrition-food-row" data-nutrition-date="'+d+'"><span><strong>'+esc(formatDay(d,{weekday:"short",month:"short",day:"numeric",year:"numeric"}))+(d===today?" · Today":"")+'</strong><small>'+count+' '+(count===1?"entry":"entries")+'</small></span><span aria-hidden="true">›</span></button>'}).join("")+'</div>',"nutritionHistory");
- body.querySelectorAll("[data-nutrition-date]").forEach(b=>b.onclick=()=>{close();setNutritionDate(b.dataset.nutritionDate);nutritionOpen()});
+ const records=allWeeks(),dates=[...new Set([...Object.values(records).flatMap(w=>Object.entries(w.nutrition||{}).filter(([,entries])=>Array.isArray(entries)&&entries.length).map(([d])=>d)),...Array.from({length:7},(_,i)=>shiftDay(today,-i))])].filter(d=>d<=today).sort().reverse().slice(0,14);
+ show("Food history",'<label>Choose any date<input id="nutritionHistoryDate" type="date" value="'+esc(nutritionDate||today)+'" max="'+esc(today)+'"></label><div class="nutrition-history-list">'+dates.map(d=>{const count=foodEntries(records[weekStart(d)],d).length;return '<button type="button" class="nutrition-food-row" data-nutrition-date="'+d+'"><span><strong>'+esc(formatDay(d,{weekday:"short",month:"short",day:"numeric"}))+(d===today?" · Today":"")+'</strong><small>'+count+' '+(count===1?"entry":"entries")+'</small></span><span aria-hidden="true">›</span></button>'}).join("")+'</div>',"nutritionHistory");
+ const go=d=>{if(!d||d>today)return;close();setNutritionDate(d);nutritionOpen()};
+ $("nutritionHistoryDate").onchange=e=>go(e.target.value);
+ body.querySelectorAll("[data-nutrition-date]").forEach(b=>b.onclick=()=>go(b.dataset.nutritionDate));
 }
 function nutritionOptions(){
  if(!writable())return;
- show("Nutrition journal options",'<p class="form-note">Your food entries are private to your account. They never appear in competitions or earn points. You can hide the navigation entry or home shortcut.</p><label class="side-checkbox"><input id="nutritionNavToggle" type="checkbox" '+(profile.nutritionNavVisible!==false?"checked":"")+'> Show Nutrition tab</label><label class="side-checkbox"><input id="nutritionHomeToggle" type="checkbox" '+(profile.nutritionHomeShortcut===true?"checked":"")+'> Show small home shortcut</label><button id="nutritionOptionsSave" class="button primary" type="button">Save preferences</button><button id="nutritionOptionsOpen" class="button outline" type="button">Open nutrition journal</button><p class="form-note">Photo recognition is not included in V20. Search food names, use online lookup, or enter label values manually.</p>',"nutritionOptions");
+ show("Nutrition journal options",'<p class="form-note">Your food entries are private to your account. They never appear in competitions or earn points. You can hide the navigation entry or home shortcut.</p><label class="side-checkbox"><input id="nutritionNavToggle" type="checkbox" '+(profile.nutritionNavVisible!==false?"checked":"")+'> Show Nutrition tab</label><label class="side-checkbox"><input id="nutritionHomeToggle" type="checkbox" '+(profile.nutritionHomeShortcut===true?"checked":"")+'> Show small home shortcut</label><button id="nutritionOptionsSave" class="button primary" type="button">Save preferences</button><button id="nutritionOptionsOpen" class="button outline" type="button">Open nutrition journal</button><p class="form-note">Photo recognition is not included yet. Search food names or enter label values manually.</p>',"nutritionOptions");
  $("nutritionOptionsSave").onclick=async()=>{if(await saveProfile({...profile,nutritionNavVisible:$("nutritionNavToggle").checked,nutritionHomeShortcut:$("nutritionHomeToggle").checked})){close();toast("Preference saved.")}};
  $("nutritionOptionsOpen").onclick=()=>{close();nutritionOpen()};
 }

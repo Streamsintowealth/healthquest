@@ -1501,3 +1501,51 @@ button:active:not(:disabled){filter:brightness(.94)}
 @media(max-width:360px){.compact-nav .nav-tab{font-size:8px}.compact-nav .nav-symbol{font-size:15px}.nutrition-date-row .text-btn{font-size:9px}.nutrition-date-picker{max-width:96px}.nutrition-date-picker input{font-size:9px}.nutrition-calories strong{font-size:21px}.nutrition-macro strong{font-size:15px}}
 
 .nutrition-partial-note{grid-column:1/-1;font-size:10px;color:#80748d;line-height:1.3}
+
+/* V20.1 — compact, neutral macro readouts (not progress goals). */
+.nutrition-page{max-width:700px}
+.nutrition-page .supplemental-head{margin-bottom:0}
+.nutrition-page .nutrition-date-picker[hidden],.nutrition-page #nutritionToday[hidden],#foodPortionChoices[hidden]{display:none!important}
+.nutrition-day.panel{padding:14px;gap:12px}
+.nutrition-date-row{justify-content:center}
+.nutrition-date-row>div{flex:0 1 auto;min-width:135px;text-align:center}
+.nutrition-date-row>.icon-btn{min-width:36px;height:36px}
+.nutrition-summary{grid-template-columns:minmax(105px,.95fr) minmax(0,2fr);align-items:center;gap:12px}
+.nutrition-calories{background:none;border:0;gap:4px;padding:8px 4px;text-align:center}
+.nutrition-calories strong{font-size:clamp(24px,5vw,40px);color:#3e3354;overflow-wrap:anywhere}
+.nutrition-calories small{font-size:11px}
+.nutrition-macros{gap:8px}
+.nutrition-macro{background:none;border:0;justify-items:center;padding:0;gap:5px;text-align:center}
+.nutrition-ring{width:min(89px,100%);aspect-ratio:1;border:2px solid #dcd4ef;background:#faf8fd;border-radius:50%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-width:0;padding:4px}
+.nutrition-ring strong{font-size:clamp(13px,3.5vw,22px);max-width:100%;overflow-wrap:anywhere;line-height:1.05}
+.nutrition-ring>span{font-size:10px;color:#776b87}
+.nutrition-macro[data-nutrient="protein"] .nutrition-ring{border-color:#c9d6f2;background:#f5f8ff}
+.nutrition-macro[data-nutrient="carbs"] .nutrition-ring{border-color:#e6d9bc;background:#fefbf4}
+.nutrition-macro[data-nutrient="fat"] .nutrition-ring{border-color:#dfd1ef;background:#fbf8ff}
+.nutrition-macro small{font-size:11px}
+.nutrition-action-row{grid-template-columns:2fr 1fr}
+.nutrition-micros:not([open]){background:none;border:0;padding:4px 0}
+.nutrition-micros>summary{font-size:12px}
+.nutrition-meal-actions{display:flex;align-items:center;gap:10px}
+.nutrition-meal-actions .text-btn{font-size:12px;white-space:nowrap}
+.nutrition-meals .nutrition-empty{padding:12px 4px}
+.nutrition-meals .nutrition-empty p{margin:0}
+.nutrition-result-wrap{display:flex;gap:6px;align-items:stretch}
+.nutrition-result-wrap .nutrition-search-result{flex:1;min-width:0}
+.nutrition-quick-add{flex:0 0 44px;border:1px solid #d7cbed;background:#f2ecfd;border-radius:10px;color:#5d4296;font-size:24px;font-weight:700;touch-action:manipulation}
+.nutrition-quick-add:disabled{opacity:.5}
+.nutrition-more-search{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.nutrition-more-search .text-btn{font-size:12px;text-align:left}
+.nutrition-search-results{max-height:43dvh}
+.food-selected-name{color:#3e3354;font-size:18px;margin:0;overflow-wrap:anywhere}
+.food-portion-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.food-portion-choices .button{padding:7px 3px;font-size:12px;white-space:normal;min-height:38px}
+.food-advanced{border:1px solid #e5dfef;border-radius:9px;padding:9px;background:#faf9fc}
+.food-advanced>summary{font-size:12px;font-weight:750;color:#5d4b7c;cursor:pointer}
+.food-advanced[open]>.stack{margin-top:10px}
+.nutrition-entry-source{font-size:11px;color:#80748d}
+.nutrition-repeat-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px;border-bottom:1px solid #e5dfef;font-size:13px}
+.nutrition-repeat-item small{white-space:nowrap;color:#80748d}
+.nutrition-history-list{max-height:50dvh;overflow:auto;overscroll-behavior:contain}
+@media(max-width:720px){.nutrition-page .nutrition-day.panel{padding:10px;gap:9px}.nutrition-summary{grid-template-columns:minmax(84px,.85fr) minmax(0,2.15fr);gap:5px}.nutrition-calories{padding:3px 0}.nutrition-calories small{font-size:10px}.nutrition-macros{gap:4px}.nutrition-ring{width:min(72px,100%)}.nutrition-ring strong{font-size:clamp(12px,4vw,18px)}.nutrition-macro small{font-size:10px}.nutrition-date-row>div{min-width:100px}.nutrition-meal-actions{gap:6px}.nutrition-meal-actions .text-btn{font-size:11px}.nutrition-search input[type=search]{font-size:16px}}
+.food-portion-choices .button small{display:block;font-size:10px;font-weight:500;color:#776b87;margin-top:2px}

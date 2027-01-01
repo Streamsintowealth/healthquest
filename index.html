@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f3f5fb"><meta name="description" content="Health Quest — build healthy habits together.">
-<title>Health Quest</title><link rel="stylesheet" href="styles.css?v=20">
+<title>Health Quest</title><link rel="stylesheet" href="styles.css?v=20.1">
 </head><body>
 <header class="topbar">
  <a class="brand" href="./" aria-label="Health Quest home"><span class="brandmark game-brandmark" aria-hidden="true"><span>♥</span></span><span>HealthQuest</span></a>
@@ -96,15 +96,15 @@
  <p class="side-safety-note">Your main workouts come first. Stop or end a quest if you need recovery. Extra repetitions beyond your target do not earn rewards.</p>
 </section>
 <section id="nutritionPage" class="supplemental-page nutrition-page" aria-labelledby="nutritionTitle" hidden>
- <div class="supplemental-head"><div><h1 id="nutritionTitle">Nutrition Journal</h1><p>Private food and nutrient estimates</p></div><button id="nutritionOptions" class="button outline small" type="button">Options</button></div>
+ <div class="supplemental-head"><div><h1 id="nutritionTitle">Nutrition Journal</h1><p>Your daily food log</p></div><button id="nutritionOptions" class="button outline small" type="button">Options</button></div>
  <article class="panel nutrition-day">
-  <div class="nutrition-date-row"><button id="nutritionPrev" class="icon-btn" type="button" aria-label="Previous day">‹</button><div><strong id="nutritionDayLabel">Today</strong><small id="nutritionDayDate"></small></div><button id="nutritionNext" class="icon-btn" type="button" aria-label="Next day">›</button><button id="nutritionToday" class="text-btn" type="button">Today</button><label class="nutrition-date-picker"><span class="sr-only">Choose journal date</span><input id="nutritionDateInput" type="date" aria-label="Choose journal date"></label></div>
+  <div class="nutrition-date-row"><button id="nutritionPrev" class="icon-btn" type="button" aria-label="Previous day">‹</button><div><strong id="nutritionDayLabel">Today</strong><small id="nutritionDayDate"></small></div><button id="nutritionNext" class="icon-btn" type="button" aria-label="Next day">›</button><button id="nutritionToday" class="text-btn" type="button" hidden>Today</button><label class="nutrition-date-picker" hidden><span class="sr-only">Choose journal date</span><input id="nutritionDateInput" type="date" aria-label="Choose journal date"></label></div>
   <div class="nutrition-summary" id="nutritionSummary"></div>
-  <details class="nutrition-micros"><summary>More nutrients <span id="nutritionKnownLabel"></span></summary><div id="nutritionMicros"></div></details>
   <div class="nutrition-action-row"><button id="nutritionAdd" class="button primary" type="button">+ Log food</button><button id="nutritionHistory" class="button outline" type="button">History</button></div>
+  <details id="nutritionAdvanced" class="nutrition-micros"><summary>Advanced · More nutrients <span id="nutritionKnownLabel"></span></summary><div id="nutritionMicros"></div></details>
  </article>
- <article class="panel nutrition-meals"><div class="panel-head"><h2>Meals</h2><small id="nutritionEntryCount">0 entries</small></div><div id="nutritionMealList"></div></article>
- <p class="nutrition-note">Values are estimates and may vary by preparation, ingredients and serving size. Unknown values are not counted as zero. This optional journal does not set calorie targets, reward restriction, or change workout XP.</p>
+ <article class="panel nutrition-meals"><div class="panel-head"><h2>Meals</h2><div class="nutrition-meal-actions"><small id="nutritionEntryCount">0 entries</small><button id="nutritionRepeat" class="text-btn" type="button">Repeat meal</button></div></div><div id="nutritionMealList"></div></article>
+ <p class="nutrition-note">Estimates only · Unknown values shown as — · Private, no workout XP.</p>
 </section>
 <section id="rewardsPage" class="supplemental-page" aria-labelledby="rewardsPageTitle" hidden>
     <div class="supplemental-head"><div><h1 id="rewardsPageTitle">Rewards</h1><p>Daily bonus quests and your unlocked rewards.</p></div><button id="rewardsAvatarBtn" class="button outline small" type="button">Customize avatar</button></div>
@@ -134,5 +134,5 @@
 <dialog id="victoryDialog" class="victory-dialog" aria-labelledby="victoryTitle"><div class="victory-content"><div class="victory-rays" aria-hidden="true"></div><div class="victory-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="victory-medal" aria-hidden="true">🏆</span><p class="victory-kicker" id="victoryWeek"></p><h2 id="victoryTitle">Weekly results</h2><p id="victoryNames" class="victory-names"></p><strong id="victoryPoints" class="victory-points"></strong><p id="victoryDetail" class="victory-detail"></p><button type="button" id="victoryClose" class="button primary">Continue</button></div></dialog>
 <div id="gameFeedback" class="game-feedback" role="status" aria-live="polite" aria-atomic="true" hidden><span class="feedback-spark" aria-hidden="true">✦</span><div><strong id="gameFeedbackTitle"></strong><small id="gameFeedbackDetail"></small></div><div class="reward-particles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <div id="toast" role="status" aria-live="polite" class="toast" hidden></div>
-<script type="module" src="app.js?v=20"></script>
+<script type="module" src="app.js?v=20.1"></script>
 </body></html>

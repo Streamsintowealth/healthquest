@@ -166,3 +166,36 @@ export async function searchUSDA(query,signal,fetcher=globalThis.fetch){
  if(!response.ok)throw Error("Online lookup unavailable. Use the offline library or manual entry.");
  const json=await response.json();return (json.foods||[]).map(mapUSDA).filter(Boolean);
 }
+
+// V20.1: use saved portions for quick logging, without changing stored schema.
+export function portionChoices(basis,reference){
+ const base=Number(reference)>0?Number(reference):basis==="serving"?1:100;
+ return [.5,1,1.5,2].map(mult=>({mult,amount:Math.round(base*mult*100)/100})).filter(p=>p.amount>=.01&&p.amount<=(basis==="serving"?100:10000));
+}
+export function recentFoods(records,date,limit=6){
+ const groups=new Map();
+ for(const w of Object.values(records||{}))for(const [d,list] of Object.entries(w.nutrition||{})){
+  if(d>date||!Array.isArray(list))continue;
+  for(const entry of list){
+   const key=JSON.stringify([entry.name,entry.basis,entry.nutrients,entry.source,entry.fdcId]);
+   const old=groups.get(key);
+   if(!old)groups.set(key,{entry,date:d,count:1});
+   else {old.count++;if(d>=old.date){old.entry=entry;old.date=d}}
+  }
+ }
+ return [...groups.values()].sort((a,b)=>b.count-a.count||b.date.localeCompare(a.date)).slice(0,limit).map(x=>x.entry);
+}
+export function previousMeals(records,date,limit=8){
+ return Object.values(records||{}).flatMap(w=>Object.entries(w.nutrition||{}))
+  .filter(([d,entries])=>d<date&&Array.isArray(entries)&&entries.length)
+  .sort(([a],[b])=>b.localeCompare(a))
+  .flatMap(([d,entries])=>MEALS.map(meal=>({date:d,meal,entries:entries.filter(e=>e.meal===meal)})).filter(g=>g.entries.length))
+  .slice(0,limit);
+}
+export function repeatMeal(w,date,today,entries,ids){
+ if(!Array.isArray(entries)||!entries.length||entries.length!==ids.length||new Set(ids).size!==ids.length)throw Error("Choose a meal to repeat.");
+ // Work on a copy so invalid portions or the 60-entry limit cannot partially copy a meal.
+ const next={...w,nutrition:{...(w.nutrition||{})}};
+ entries.forEach((e,i)=>saveFood(next,date,today,e,ids[i]));
+ return next;
+}
