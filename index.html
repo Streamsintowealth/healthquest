@@ -2,11 +2,11 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f3f5fb"><meta name="description" content="Health Quest — build healthy habits together.">
-<title>Health Quest</title><link rel="stylesheet" href="styles.css?v=17">
+<title>Health Quest</title><link rel="stylesheet" href="styles.css?v=18">
 </head><body>
 <header class="topbar">
  <a class="brand" href="./" aria-label="Health Quest home"><span class="brandmark game-brandmark" aria-hidden="true"><span>♥</span></span><span>HealthQuest</span></a>
- <nav id="memberNav" class="member-nav compact-nav" aria-label="Dashboard navigation" hidden><button id="homeNav" type="button" class="nav-tab" aria-current="page" aria-controls="dashboard"><span class="nav-symbol" aria-hidden="true">⌂</span><span>Home</span></button><button id="rewardsNav" type="button" class="nav-tab" aria-controls="rewardsPage"><span class="nav-symbol" aria-hidden="true">✦</span><span>Rewards</span><span id="rewardNavDot" class="nav-dot" hidden aria-label="Reward available"></span></button><button id="progressNav" type="button" class="nav-tab" aria-controls="progressPage"><span class="nav-symbol" aria-hidden="true">▥</span><span>Progress</span></button></nav><div class="top-actions"><span id="syncBadge" class="status" hidden>Sign-in required</span><button id="remindBtn" hidden class="icon-btn" title="Reminders" aria-label="Reminders">♧</button><button id="myAvatarBtn" class="avatar-frame avatar-edit" hidden aria-label="Customize your avatar" title="Customize your avatar"><span>Y</span></button><button id="settingsBtn" hidden class="icon-btn" title="Settings" aria-label="Settings">⚙</button><button id="accountBtn" hidden class="button outline small">Sign in</button></div>
+ <nav id="memberNav" class="member-nav compact-nav" aria-label="Dashboard navigation" hidden><button id="homeNav" type="button" class="nav-tab" aria-current="page" aria-controls="dashboard"><span class="nav-symbol" aria-hidden="true">⌂</span><span>Home</span></button><button id="mysteryNav" type="button" class="nav-tab" aria-controls="mysteryPage"><span class="nav-symbol" aria-hidden="true">◈</span><span>Mystery</span><span id="mysteryNavDot" class="nav-dot" hidden aria-label="Mystery clues available"></span></button><button id="rewardsNav" type="button" class="nav-tab" aria-controls="rewardsPage"><span class="nav-symbol" aria-hidden="true">✦</span><span>Rewards</span><span id="rewardNavDot" class="nav-dot" hidden aria-label="Reward available"></span></button><button id="progressNav" type="button" class="nav-tab" aria-controls="progressPage"><span class="nav-symbol" aria-hidden="true">▥</span><span>Progress</span></button></nav><div class="top-actions"><span id="syncBadge" class="status" hidden>Sign-in required</span><button id="remindBtn" hidden class="icon-btn" title="Reminders" aria-label="Reminders">♧</button><button id="myAvatarBtn" class="avatar-frame avatar-edit" hidden aria-label="Customize your avatar" title="Customize your avatar"><span>Y</span></button><button id="settingsBtn" hidden class="icon-btn" title="Settings" aria-label="Settings">⚙</button><button id="accountBtn" hidden class="button outline small">Sign in</button></div>
 </header>
 <main class="shell">
  <section id="publicLanding" class="public-landing" aria-labelledby="landingTitle">
@@ -66,11 +66,28 @@
      <button type="button" id="agreementBtn" class="agreement-status" hidden></button>
      <details class="weekly-details"><summary>Weekly details <span id="weeklyPoints">0 / 840</span></summary><div class="week-track"><i id="weekFill"></i></div><p id="frequencySummary" class="week-schedule-note"></p><p id="weekScheduleNote" class="week-schedule-note"></p><button type="button" id="championLabel" class="champion-label champion-action" hidden></button><button id="competitionAction" class="text-btn competition-link">Invite a competitor</button></details>
     </div>
+  <button id="mysteryPreview" type="button" class="mystery-preview" aria-label="Open weekly mystery quest"><span class="mystery-preview-icon" aria-hidden="true">◈</span><span class="mystery-preview-copy"><strong>Weekly Mystery Quest</strong><small id="mysteryPreviewStatus">First clue at 10%</small><span class="mystery-mini-track" aria-hidden="true"><i id="mysteryPreviewFill"></i></span></span><span id="mysteryPreviewCount" class="mystery-preview-count">0/7</span><span aria-hidden="true" class="mystery-chevron">›</span></button>
   </article>
   <article class="panel workout"><div class="panel-head"><div><h2><span class="mission-heading-icon" aria-hidden="true">⚔</span> Daily workouts</h2><p id="logDateLabel" class="log-date-label"></p></div><button id="editGoals" class="text-btn edit-workouts" aria-label="Edit workout goals" title="Edit workout goals">Edit</button></div>
    <p class="ring-instruction">Tap a circle to check off. Use +/− to log an amount.</p><div id="workoutList" class="workout-list workout-grid"></div><div id="workoutFoot" class="panel-footer"></div><button id="undoWorkoutBtn" type="button" class="text-btn undo-workout" hidden>↶ Undo last workout action</button>
   </article>
  </section>
+ <section id="mysteryPage" class="supplemental-page mystery-page" aria-labelledby="mysteryPageTitle" hidden>
+ <div class="supplemental-head"><div><h1 id="mysteryPageTitle">Mystery Quest</h1><p id="mysteryWeekRange">Sunday – Saturday</p></div><button id="mysteryArchiveBtn" class="button outline small" type="button">Archive</button></div>
+ <article class="mystery-quest panel">
+  <div class="mystery-hero"><div class="mystery-hero-icon" id="mysteryHeroIcon" aria-hidden="true">◈</div><div><span id="mysterySerial" class="mystery-kicker">WEEKLY MYSTERY</span><h2 id="mysteryTitle">Mystery sealed</h2><p id="mysterySubtitle">Your workouts unlock clues.</p></div><span id="mysteryStateBadge" class="mystery-state">LOCKED</span></div>
+  <div class="mystery-progress-caption"><strong id="mysteryUnlockCount">0 of 7 clues</strong><small id="mysteryNext">First clue at 10%</small></div>
+  <div class="mystery-track" role="progressbar" aria-label="Weekly workout progress toward clues" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="mysteryTrack"><i id="mysteryTrackFill"></i></div>
+  <div class="mystery-chips" id="mysteryChips" aria-label="Clue selection"></div>
+  <div id="mysteryStage" class="mystery-stage" aria-live="polite"></div>
+  <form id="mysteryAnswerForm" class="mystery-answer-form" hidden><label for="mysteryAnswer" class="sr-only">Your answer</label><input id="mysteryAnswer" type="text" autocomplete="off" maxlength="160" placeholder="Your answer" required><button id="mysterySubmit" class="button primary" type="submit">Solve</button></form>
+  <p id="mysteryFeedback" class="mystery-feedback" role="status" hidden></p>
+  <button id="mysteryWorkoutBtn" class="button outline small" type="button">Back to workouts</button>
+  <details id="mysteryNotebook" class="mystery-notebook" hidden><summary>Clue notebook <span id="mysteryNotebookCount"></span></summary><div id="mysteryNotebookBody"></div></details>
+  <p class="mystery-footnote">Clues follow your weekly workout completion, not bonus XP. Rest days do not require extra exercise. Puzzle achievements never affect fitness rankings.</p>
+ </article>
+ <article class="panel mystery-achievements"><div class="panel-head"><div><h2>Mind &amp; Body achievements</h2><p id="mysteryStats" class="subtle">0 mysteries solved</p></div><button id="mysteryBadgesBtn" class="button outline small" type="button">Badges</button></div><div id="mysteryBadgePreview" class="mystery-badge-preview"></div></article>
+</section>
  <section id="rewardsPage" class="supplemental-page" aria-labelledby="rewardsPageTitle" hidden>
     <div class="supplemental-head"><div><h1 id="rewardsPageTitle">Rewards</h1><p>Daily bonus quests and your unlocked rewards.</p></div><button id="rewardsAvatarBtn" class="button outline small" type="button">Customize avatar</button></div>
     <article class="panel reward-quest-panel"><h2>Today's quest path</h2>
@@ -98,5 +115,5 @@
 <dialog id="victoryDialog" class="victory-dialog" aria-labelledby="victoryTitle"><div class="victory-content"><div class="victory-rays" aria-hidden="true"></div><div class="victory-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="victory-medal" aria-hidden="true">🏆</span><p class="victory-kicker" id="victoryWeek"></p><h2 id="victoryTitle">Weekly results</h2><p id="victoryNames" class="victory-names"></p><strong id="victoryPoints" class="victory-points"></strong><p id="victoryDetail" class="victory-detail"></p><button type="button" id="victoryClose" class="button primary">Continue</button></div></dialog>
 <div id="gameFeedback" class="game-feedback" role="status" aria-live="polite" aria-atomic="true" hidden><span class="feedback-spark" aria-hidden="true">✦</span><div><strong id="gameFeedbackTitle"></strong><small id="gameFeedbackDetail"></small></div><div class="reward-particles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <div id="toast" role="status" aria-live="polite" class="toast" hidden></div>
-<script type="module" src="app.js?v=17"></script>
+<script type="module" src="app.js?v=18"></script>
 </body></html>

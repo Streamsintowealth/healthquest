@@ -3,6 +3,8 @@ import {TZ,clone,id,dateKey,shiftDay,weekStart,weekDays,formatDay,defaultProfile
 import {unlockGameAudio,playGameSound} from "./game.js?v=14";
 import {avatarChoices,defaultAvatarPrefs,validPrefs,validAvatar,drawAvatar,photoAvatar} from "./avatar.js?v=2";
 
+import {MYSTERY_EPOCH,CLUE_THRESHOLDS,mysteryForWeek,mysteryWeekNumber,unlockedClues,nextClue,cluesFor,mysteryState,submitMystery,mysteryStats,answerMatches} from "./mystery.js?v=18";
+
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const fmt=n=>Math.round(n).toLocaleString("en-US");
@@ -124,22 +126,23 @@ function previousCompetitionResult(){
 }
 function navigatePage(page){
  if(!signedIn())return;
- activePage=["home","rewards","progress"].includes(page)?page:"home";
+ if(page==="mystery"&&activePage!=="mystery"){mysterySelection=null;mysteryFeedback("");}
+ activePage=["home","mystery","rewards","progress"].includes(page)?page:"home";
  render();
  window.scrollTo?.({top:0,behavior:"auto"});
 }
 function render(){const visible=signedIn();
  if(!visible)activePage="home";
  document.body?.classList.toggle("member-active",visible);
- const atHome=visible&&activePage==="home",atRewards=visible&&activePage==="rewards",atProgress=visible&&activePage==="progress";
- $("publicLanding").hidden=visible;$("memberHero").hidden=!atHome;$("memberFooter").hidden=true;$("signInGate").hidden=visible;$("heroMain").hidden=!atHome;$("dashboard").hidden=!atHome;$("rewardsPage").hidden=!atRewards;$("progressPage").hidden=!atProgress;$("achievements").hidden=!atProgress;$("rewardsStrip").hidden=!atRewards;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;$("memberNav").hidden=!visible;$("myAvatarBtn").hidden=!visible;
- for(const page of ["home","rewards","progress"]){const nav=$(page+"Nav");nav.setAttribute("aria-current",activePage===page?"page":"false");}
+ const atHome=visible&&activePage==="home",atMystery=visible&&activePage==="mystery",atRewards=visible&&activePage==="rewards",atProgress=visible&&activePage==="progress";
+ $("publicLanding").hidden=visible;$("memberHero").hidden=!atHome;$("memberFooter").hidden=true;$("signInGate").hidden=visible;$("heroMain").hidden=!atHome;$("dashboard").hidden=!atHome;$("mysteryPage").hidden=!atMystery;$("rewardsPage").hidden=!atRewards;$("progressPage").hidden=!atProgress;$("achievements").hidden=!atProgress;$("rewardsStrip").hidden=!atRewards;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;$("memberNav").hidden=!visible;$("myAvatarBtn").hidden=!visible;
+ for(const page of ["home","mystery","rewards","progress"]){const nav=$(page+"Nav");nav.setAttribute("aria-current",activePage===page?"page":"false");}
  $("syncBadge").textContent=visible?"Cloud account":!configured?"Setup needed":!authResolved?"Connecting…":user&&!user.emailVerified?"Verify email":user?"Loading account":"Sign-in required";
  $("accountBtn").textContent=user?(user.emailVerified?"Account":"Verify email"):"Sign in";
  $("heroTitle").textContent=visible?"Your daily quest":"Health Quest";
  $("gateNote").textContent=!configured?"Connect Firebase to enable secure accounts.":!authResolved?"Connecting securely…":user&&!user.emailVerified?"Verify your email, then sign in again to begin.":user?"Loading your personal dashboard…":"Sign in or create an account to begin your quest.";
  $("gateSignIn").textContent=user?(user.emailVerified?"Account options":"Verify email"):"Sign in / Create account";
- if(!visible){clearReward();$("agreementBtn").hidden=true;$("undoWorkoutBtn").hidden=true;$("frequencySummary").textContent="";$("trainingDaysBtn").textContent="Set days";$("greeting").textContent="Small steps. Stronger together.";$("reminderBanner").hidden=true;
+ if(!visible){resetMystery();clearReward();$("agreementBtn").hidden=true;$("undoWorkoutBtn").hidden=true;$("frequencySummary").textContent="";$("trainingDaysBtn").textContent="Set days";$("greeting").textContent="Small steps. Stronger together.";$("reminderBanner").hidden=true;
  for(const key of ["workoutList","workoutFoot","rankList","weekDots","myAvatarBtn","healthNumber","myName","healthCaption","levelNumber","xpLabel","weeklyPoints","challengeName","streak","milestone","milestoneSub","bonusStatus","bonusLabel","xpNext","bonusHint","championLabel","logDateLabel","weekScheduleNote"])$(key).textContent="";
  for(const key of ["healthFill","xpFill","weekFill","milestoneFill"])$(key).style.width="0%";
  $("healthTrack").setAttribute("aria-valuenow","0");$("levelTrack").setAttribute("aria-valuenow","0");$("levelProgressFill").style.width="0%";for(const id of ["rankTitle","dailyQuestState","questPathStatus","questMainTitle","questMainDetail","questMainMark","questBonusDetail","questBonusMark","questChestDetail","questChestMark","campaignCountdown"])$(id).textContent="";$("raceCountdown").textContent="";$("raceGapText").textContent="";$("raceGap").hidden=true;raceStateKey="";racePrior=null;raceFullHtml="";raceFullCount=0;$("viewMoreRace").hidden=true;$("rewardNavDot").hidden=true;$("progressLevel").textContent="";$("progressRank").textContent="";$("progressLifetime").textContent="";$("progressLevelFill").style.width="0%";return}
@@ -193,7 +196,7 @@ function render(){const visible=signedIn();
  const completed=Object.values(records).flatMap(x=>weekDays(x.week).filter(d=>d<=today).map(d=>dailyResult(x,d))).filter(x=>x.complete).length,next=[1,7,30,100,365].find(n=>n>completed);
  $("milestone").textContent=next===1?"First day":next?next+" successful days":"365-day champion";$("milestoneSub").textContent=next?completed+" / "+next+" days complete":"Milestone achieved";$("milestoneFill").style.width=(next?Math.round(100*completed/next):100)+"%";
  $("bonusStatus").textContent=sc.bonus?"+"+sc.bonus+" / 20 XP":"+20 XP available";$("bonusHint").textContent=sc.bonus===20?"Daily bonus complete":loggingDate===today?"Choose bonus challenges":"Edit "+formatDay(loggingDate,{weekday:"short"})+" challenges";$("bonusBtn").classList.toggle("reward-ready",sc.bonus<20);$("bonusBtn").classList.toggle("reward-earned",sc.bonus===20);
- renderGameRewards();renderQuestHUD(w,r,records,dayList);maybeVictory();checkReminder();
+ renderGameRewards();renderQuestHUD(w,r,records,dayList);renderMystery(w,wr,records);maybeVictory();checkReminder();
 }
 function dayDialog(date){
  if(!writable()||!weekDays(week).includes(date))return;
@@ -319,7 +322,7 @@ function avatarEditor(){if(!writable())return;let prefs=validPrefs(profile.avata
  $("avatarUpload").onchange=async e=>{const input=e.target,epoch=accountEpoch;try{const next=await photoAvatar(input.files[0]);if(activeDialog==="avatar"&&input.isConnected&&epoch===accountEpoch){image=next;preview()}}catch(e){toast(e.message)}};
  $("openLocker").onclick=()=>rewardsDialog();$("saveAvatar").onclick=async()=>{if(await saveProfile({...profile,avatar:image,avatarPrefs:prefs})){close();toast("Avatar saved.")}};if(!image)create();
 }
-$("homeNav").onclick=()=>navigatePage("home");$("rewardsNav").onclick=()=>navigatePage("rewards");$("progressNav").onclick=()=>navigatePage("progress");$("myAvatarBtn").onclick=avatarEditor;$("avatarEditText").onclick=avatarEditor;
+$("homeNav").onclick=()=>navigatePage("home");$("mysteryNav").onclick=()=>navigatePage("mystery");$("mysteryPreview").onclick=()=>navigatePage("mystery");$("rewardsNav").onclick=()=>navigatePage("rewards");$("progressNav").onclick=()=>navigatePage("progress");$("myAvatarBtn").onclick=avatarEditor;$("avatarEditText").onclick=avatarEditor;
 function settingsHub(){
  if(!writable())return;
  show("Settings",'<div class="settings-hub"><button id="settingsProfile" class="button outline">Profile & preferences</button><button id="settingsGoals" class="button outline">Edit daily workouts</button><button id="settingsFrequency" class="button outline">Weekly workout days</button>'+(room?'<button id="settingsApprovals" class="button outline">Workout approvals</button>':'')+'<button id="settingsCompetition" class="button outline">Competition & invites</button><button id="settingsReminders" class="button outline">Reminders</button><button id="settingsAccount" class="button outline">Account / sign out</button></div>',"settingsHub");
@@ -789,5 +792,164 @@ $("progressRankBtn").onclick=rankJourney;
 $("rewardsAvatarBtn").onclick=avatarEditor;
 $("progressCompetitionBtn").onclick=()=>room?competitionHistory():roomDialog();
 $("progressPointsBtn").onclick=()=>$("howBtn").click();
+
+// V18: Weekly mystery. Only owner-private weekly records are changed. Puzzle
+// answers are a casual game, not secure exam material or competitive XP.
+let mysterySelection=null,mysteryViewKey="",mysterySubmitting=false,mysteryMarkupKey="";
+function mysteryFeedback(message="",tone=""){
+ const el=$("mysteryFeedback");el.textContent=message;el.hidden=!message;el.setAttribute("data-tone",tone);
+}
+function resetMystery(){
+ mysterySelection=null;mysteryViewKey="";mysteryMarkupKey="";mysterySubmitting=false;
+ $("mysteryNavDot").hidden=true;$("mysteryPreviewCount").textContent="0/7";$("mysteryPreviewStatus").textContent="First clue at 10%";$("mysteryPreviewFill").style.width="0%";
+ $("mysteryAnswer").value="";$("mysteryStage").innerHTML="";$("mysteryChips").innerHTML="";$("mysteryNotebookBody").innerHTML="";$("mysteryAnswerForm").hidden=true;
+ $("mysteryNotebook").open=false;mysteryFeedback();
+}
+function mysteryTiles(p,n,selection,state,practice=false){
+ const board=p.format==="board";
+ return CLUE_THRESHOLDS.map((threshold,i)=>{
+  const unlocked=i<n,done=board&&state.correct.includes(i),selected=i===selection&&unlocked;
+  const label=done?"✓":unlocked?(board?p.questions[i].value:i+1):"🔒";
+  return '<button type="button" class="mystery-chip" data-clue="'+i+'" data-state="'+(done?"correct":unlocked?"open":"locked")+'" aria-pressed="'+selected+'" aria-label="'+esc((done?"Solved ":unlocked?"Open ":"Locked ")+(board?"tile ":"clue ")+(i+1)+", "+threshold+" percent workout completion"+(practice?", practice":""))+'" '+(unlocked?"":"disabled")+'><strong>'+label+'</strong><small>'+threshold+'%</small></button>';
+ }).join("");
+}
+function mysteryArt(p,n){
+ const order=[0,5,2,7,1,4,6,3],opened=n===7?8:n;
+ return '<div class="mystery-art" aria-hidden="true"><span class="mystery-art-image">'+esc(p.art)+'</span><div class="mystery-art-tiles">'+Array.from({length:8},(_,i)=>'<span class="'+(order.indexOf(i)<opened?"revealed":"sealed")+'">'+(order.indexOf(i)<opened?"":"◈")+'</span>').join("")+'</div></div>';
+}
+function mysteryStage(p,n,selection,state){
+ const board=p.format==="board";
+ if(state.solved)return '<div class="mystery-victory"><span aria-hidden="true">✦</span><div><h3>Mystery solved!</h3><strong>'+esc(board?"Knowledge board cleared":p.answer)+'</strong><p>'+esc(p.explanation)+'</p></div></div>';
+ if(!n)return '<div class="mystery-seal"><span aria-hidden="true">🔒</span><h3>Your mystery is sealed</h3><p>Reach 10% of your weekly workout target to reveal the first clue.</p></div>';
+ if(board){
+  const q=p.questions[selection],correct=state.correct.includes(selection);
+  return '<div class="mystery-clue-heading"><strong>'+esc(q.category)+' · '+q.value+'</strong><span>'+state.correct.length+'/7 answered</span></div><h3>'+esc(q.question)+'</h3>'+(correct?'<p class="mystery-correct">✓ Correct: '+esc(q.answer)+'</p>':'<p class="mystery-hint">Answer with a word or short phrase. No fitness points are at stake.</p>');
+ }
+ const prompt=selection===null?0:selection;
+ const visiblePrompt=p.format==="guess"&&p.question==="What am I?"&&n<2?"What could I be?":p.question;
+ return '<div class="mystery-clue-heading"><strong>Clue '+(prompt+1)+' / 7</strong><span>'+CLUE_THRESHOLDS[prompt]+'% unlocked</span></div>'+(p.format==="visual"?mysteryArt(p,n):"")+'<h3>'+esc(visiblePrompt)+'</h3><p class="mystery-clue-text">'+esc(cluesFor(p)[prompt])+'</p>';
+}
+function renderMystery(w,wr,records){
+ const p=mysteryForWeek(week),n=unlockedClues(wr.percent),state=mysteryState(w,p),board=p.format==="board",next=nextClue(wr.percent);
+ const key=user.uid+"|"+week;
+ if(mysteryViewKey!==key){mysteryViewKey=key;mysterySelection=null;mysteryMarkupKey="";mysterySubmitting=false;$("mysteryAnswer").value="";$("mysteryNotebook").open=false;mysteryFeedback();}
+ if(n===0)mysterySelection=null;
+ else if(mysterySelection===null||mysterySelection>=n){mysterySelection=board?(Array.from({length:n},(_,i)=>i).find(i=>!state.correct.includes(i))??0):n-1}
+ const categoryVisible=n>=2||state.solved;
+ $("mysteryPreviewCount").textContent=state.solved?"✓":n+"/7";
+ $("mysteryPreviewStatus").textContent=state.solved?"Solved · "+n+"/7 unlocked":n===7?(board?"All tiles unlocked":"All clues unlocked"):n+" of 7 unlocked · next "+next+"%";
+ $("mysteryPreviewFill").style.width=(100*n/7)+"%";
+ $("mysteryPreview").setAttribute("data-state",state.solved?"solved":n?"open":"locked");
+ $("mysteryNavDot").hidden=!n||state.solved||activePage==="mystery";
+ $("mysteryWeekRange").textContent=formatDay(week)+" – "+formatDay(shiftDay(week,6))+" · ends Saturday (ET)";
+ $("mysterySerial").textContent="WEEKLY MYSTERY · "+p.id;
+ $("mysteryHeroIcon").textContent=categoryVisible?p.icon:"◈";
+ $("mysteryTitle").textContent=categoryVisible?p.category:"Mystery sealed";
+ $("mysterySubtitle").textContent=categoryVisible?p.difficulty+(board?" · seven question tiles":" · discover the answer"):"Category revealed at 25%";
+ $("mysteryStateBadge").textContent=state.solved?"SOLVED":n?"IN PLAY":"LOCKED";
+ $("mysteryStateBadge").setAttribute("data-state",state.solved?"solved":n?"open":"locked");
+ $("mysteryUnlockCount").textContent=n+" / 7 "+(board&&categoryVisible?"tiles":"clues")+" unlocked";
+ $("mysteryNext").textContent=next===null?"All unlocked": "Next at "+next+"%";
+ $("mysteryTrackFill").style.width=wr.percent+"%";$("mysteryTrack").setAttribute("aria-valuenow",wr.percent);
+ const markupKey=[key,n,mysterySelection,state.solved,state.correct.join(",")].join("|");
+ if(mysteryMarkupKey!==markupKey){
+  mysteryMarkupKey=markupKey;
+  $("mysteryChips").innerHTML=mysteryTiles(p,n,mysterySelection,state);
+  $("mysteryStage").innerHTML=mysteryStage(p,n,mysterySelection,state);
+  $("mysteryNotebook").hidden=board||!n;
+  $("mysteryNotebookCount").textContent=n+"/7";
+  $("mysteryNotebookBody").innerHTML=board?"":cluesFor(p).slice(0,n).map((c,i)=>'<div><strong>'+Number(i+1)+'.</strong> '+esc(c)+'</div>').join("");
+ }
+ const canAnswer=n>0&&!state.solved&&(!board||!state.correct.includes(mysterySelection));
+ $("mysteryAnswerForm").hidden=!canAnswer;
+ $("mysterySubmit").disabled=mysterySubmitting||!canAnswer;
+ $("mysterySubmit").textContent=mysterySubmitting?"Saving…":board?"Answer":"Solve";
+ $("mysteryWorkoutBtn").textContent=n===7?"Back to workouts":"View workouts";
+ const stats=mysteryStats(records);
+ $("mysteryStats").textContent=stats.count+" solved · "+stats.categories+"/12 categories";
+ const earned=stats.badges.filter(b=>b[3]),nextBadge=stats.badges.find(b=>!b[3]);
+ $("mysteryBadgePreview").innerHTML=earned.length?earned.map(b=>'<span class="mystery-earned-badge" title="'+esc(b[2])+'">'+b[0]+' '+esc(b[1])+'</span>').join(""):'<span class="mystery-next-badge">🔒 '+esc(nextBadge?.[1]||"Detective")+' · '+esc(nextBadge?.[2]||"5 mysteries solved")+'</span>';
+}
+$("mysteryChips").addEventListener("click",e=>{
+ const b=e.target.closest("[data-clue]");if(!b||!signedIn()||b.disabled||mysterySubmitting)return;
+ const i=Number(b.dataset.clue),w=current(),wr=fairWeekResult(w,currentFrequency(w),approvedPlan());
+ if(!Number.isInteger(i)||i<0||i>=unlockedClues(wr.percent))return;
+ if(mysteryForWeek(week).format==="board"&&mysterySelection!==i){$("mysteryAnswer").value="";mysteryFeedback();}
+ mysterySelection=i;renderMystery(w,wr,allWeeks());
+});
+$("mysteryWorkoutBtn").onclick=()=>navigatePage("home");
+async function saveMysteryAnswer(input,index=mysterySelection){
+ if(!writable())return null;
+ const key=week,epoch=accountEpoch,p=mysteryForWeek(key),date=today;
+ let result=null;
+ const saved=await mutateWeek((w,latest)=>{
+  if(key!==week||epoch!==accountEpoch)throw Error("A new week or account has started. Open your current mystery.");
+  const percent=fairWeekResult(w,trainingDays(commitments[user.uid]?.days??w.trainingDays??latest.trainingDays),approvedPlan()).percent;
+  result=submitMystery(w,p,percent,index,input,date);
+  return result.record;
+ },{publish:false,key});
+ if(!saved||epoch!==accountEpoch||key!==week)return null;
+ return result;
+}
+$("mysteryAnswerForm").onsubmit=async event=>{
+ event.preventDefault();
+ if(mysterySubmitting||!signedIn())return;
+ const input=$("mysteryAnswer").value.trim();if(!input)return;
+ const epoch=accountEpoch,key=week;
+ mysterySubmitting=true;$("mysterySubmit").disabled=true;$("mysterySubmit").textContent="Saving…";mysteryFeedback();
+ try{
+  const answer=await saveMysteryAnswer(input);
+  if(!answer||epoch!==accountEpoch||key!==week)return;
+  if(answer.right){
+   $("mysteryAnswer").value="";
+   mysteryFeedback(answer.solved?"✦ Mystery complete! Your achievement has been saved.":"✓ Correct! Choose another unlocked tile.","correct");
+   play(answer.solved?"quest":"goal");
+   if(!answer.solved&&mysteryForWeek(week).format==="board"){mysterySelection=null;render()}
+  }else mysteryFeedback("Not quite. Try another answer or unlock more clues.","retry");
+ }catch(e){if(epoch===accountEpoch&&key===week)mysteryFeedback(e.message||"Could not save. Try again.","retry")}
+ finally{if(epoch===accountEpoch&&key===week){mysterySubmitting=false;render()}}
+};
+function mysteryBadgesDialog(){
+ if(!writable())return;
+ const stats=mysteryStats(allWeeks());
+ show("Mystery achievements",'<p class="form-note">'+stats.count+' mysteries solved · '+stats.categories+' of 12 categories · '+stats.best+' consecutive-week best. Separate from workout XP.</p><div class="mystery-badges-grid">'+stats.badges.map(b=>'<div class="mystery-badge-card '+(b[3]?"earned":"locked")+'"><span aria-hidden="true">'+(b[3]?b[0]:"🔒")+'</span><strong>'+esc(b[1])+'</strong><small>'+esc(b[2])+'</small>'+(b[3]?'<b>Earned</b>':"")+'</div>').join("")+'</div>',"mysteryBadges");
+}
+$("mysteryBadgesBtn").onclick=mysteryBadgesDialog;
+function mysteryArchive(){
+ if(!writable())return;
+ const elapsed=Math.max(0,mysteryWeekNumber(week));
+ if(!elapsed){show("Mystery archive",'<p class="form-note">This is the first mystery week. Previous mysteries will appear here after Saturday, ready for practice.</p>',"mysteryArchive");return}
+ // Include every published week, newest first. Archive practice never counts
+ // toward current competition, workout points, or earned mystery badges.
+ const options=Array.from({length:elapsed},(_,i)=>{
+  const key=shiftDay(week,-7*(i+1)),p=mysteryForWeek(key),solved=weeks[key]&&mysteryState(weeks[key],p).solved;
+  return '<option value="'+key+'">'+esc(formatDay(key)+" – "+formatDay(shiftDay(key,6))+" · "+p.category+(solved?" ✓ solved":""))+'</option>';
+ }).join("");
+ show("Mystery archive",'<div class="stack"><p class="form-note">Revisit a past mystery with all clues unlocked. Practice does not change earned achievements or workout points.</p><label>Choose a previous week<select id="mysteryArchiveSelect">'+options+'</select></label><button type="button" class="button primary" id="mysteryArchiveOpen">Play archived mystery</button></div>',"mysteryArchive");
+ $("mysteryArchiveOpen").onclick=()=>practiceMystery($("mysteryArchiveSelect").value);
+}
+$("mysteryArchiveBtn").onclick=mysteryArchive;
+function practiceMystery(key){
+ if(!writable()||key>=week||key<MYSTERY_EPOCH||weekStart(key)!==key)return;
+ const p=mysteryForWeek(key),state={correct:[],solved:false},board=p.format==="board";
+ let selected=0,feedback="";
+ function draw(){
+  const prior=weeks[key]&&mysteryState(weeks[key],p).solved;
+  show(p.category+" · Practice",'<div class="mystery-practice"><div class="mystery-practice-head"><small>'+esc(formatDay(key)+" – "+formatDay(shiftDay(key,6)))+'</small><span>'+ (prior?"Previously solved":"Archive practice")+'</span></div><div class="mystery-chips" id="practiceMysteryChips">'+mysteryTiles(p,7,selected,state,true)+'</div><div class="mystery-stage">'+mysteryStage(p,7,selected,state)+'</div>'+(!state.solved&&(!board||!state.correct.includes(selected))?'<form id="practiceMysteryForm" class="mystery-answer-form"><input id="practiceMysteryInput" type="text" autocomplete="off" maxlength="160" required placeholder="Your answer" aria-label="Your practice answer"><button class="button primary" type="submit">Answer</button></form>':"")+(feedback?'<p role="status" class="mystery-feedback">'+esc(feedback)+'</p>':"")+(!board?'<details class="mystery-notebook"><summary>All clues</summary>'+cluesFor(p).map((c,i)=>'<p>'+Number(i+1)+'. '+esc(c)+'</p>').join("")+'</details>':"")+'<button type="button" class="button outline small" id="practiceMysteryBack">Back to archive</button></div>',"mysteryPractice");
+  $("practiceMysteryBack").onclick=mysteryArchive;
+  $("practiceMysteryChips").onclick=e=>{const b=e.target.closest("[data-clue]");if(!b)return;selected=Number(b.dataset.clue);feedback="";draw()};
+  const form=$("practiceMysteryForm");
+  if(form)form.onsubmit=e=>{
+   e.preventDefault();if(!signedIn()||activeDialog!=="mysteryPractice"||state.solved)return;
+   const val=$("practiceMysteryInput").value;
+   if(answerMatches(val,board?p.questions[selected]:p)){
+    if(board){if(!state.correct.includes(selected))state.correct.push(selected);state.solved=state.correct.length===7;selected=Array.from({length:7},(_,i)=>i).find(i=>!state.correct.includes(i))??selected}else state.solved=true;
+    feedback=state.solved?"Practice solved!":"Correct! Next tile.";
+   }else feedback="Not quite. Try another answer.";
+   draw();
+  };
+ }
+ draw();
+}
 
 render();setupFirebase();setInterval(updateClock,15000);window.addEventListener("focus",updateClock);
