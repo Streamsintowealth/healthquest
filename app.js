@@ -5,7 +5,9 @@ import {avatarChoices,defaultAvatarPrefs,validPrefs,validAvatar,drawAvatar,photo
 
 import {MYSTERY_EPOCH,CLUE_THRESHOLDS,mysteryForWeek,mysteryWeekNumber,unlockedClues,nextClue,cluesFor,mysteryState,submitMystery,mysteryStats,answerMatches} from "./mystery.js?v=18";
 
-import {SIDE_GROUPS,SIDE_CATALOG,SIDE_UNITS,SIDE_MAX_ACTIVE,sideExercise,sideQuests,sideProgress,sideAmount,sideStatus,sideLockEnd,activeSideCount,addSideQuest,changeSideQuest,sideStats,sideRecommendation,suggestedDates,APP_UPDATE_VERSION,UPDATE_NOTES} from "./sidequests.js?v=19";
+import {SIDE_GROUPS,SIDE_CATALOG,SIDE_UNITS,SIDE_MAX_ACTIVE,sideExercise,sideQuests,sideProgress,sideAmount,sideStatus,sideLockEnd,activeSideCount,addSideQuest,changeSideQuest,sideStats,sideRecommendation,suggestedDates,APP_UPDATE_VERSION,UPDATE_NOTES} from "./sidequests.js?v=20";
+
+import {NUTRIENTS,MEALS,FOOD_LIBRARY,FOOD_CATEGORIES,searchFoods,normalizeNutrients,scaleNutrients,entryNutrients,foodEntries,saveFood,removeFood,nutritionTotals,searchUSDA} from "./nutrition.js?v=20";
 
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -129,22 +131,22 @@ function previousCompetitionResult(){
 function navigatePage(page){
  if(!signedIn())return;
  if(page==="mystery"&&activePage!=="mystery"){mysterySelection=null;mysteryFeedback("");}
- activePage=["home","mystery","side","rewards","progress"].includes(page)?page:"home";
+ activePage=["home","mystery","side","nutrition","rewards","progress"].includes(page)?page:"home";
  render();
  window.scrollTo?.({top:0,behavior:"auto"});
 }
 function render(){const visible=signedIn();
  if(!visible)activePage="home";
  document.body?.classList.toggle("member-active",visible);
- const atHome=visible&&activePage==="home",atMystery=visible&&activePage==="mystery",atSide=visible&&activePage==="side",atRewards=visible&&activePage==="rewards",atProgress=visible&&activePage==="progress";
- $("publicLanding").hidden=visible;$("memberHero").hidden=!atHome;$("memberFooter").hidden=true;$("signInGate").hidden=visible;$("heroMain").hidden=!atHome;$("dashboard").hidden=!atHome;$("mysteryPage").hidden=!atMystery;$("sidePage").hidden=!atSide;$("rewardsPage").hidden=!atRewards;$("progressPage").hidden=!atProgress;$("achievements").hidden=!atProgress;$("rewardsStrip").hidden=!atRewards;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;$("memberNav").hidden=!visible;$("myAvatarBtn").hidden=!visible;
- for(const page of ["home","mystery","side","rewards","progress"]){const nav=$(page+"Nav");nav.setAttribute("aria-current",activePage===page?"page":"false");}
+ const atHome=visible&&activePage==="home",atMystery=visible&&activePage==="mystery",atSide=visible&&activePage==="side",atNutrition=visible&&activePage==="nutrition",atRewards=visible&&activePage==="rewards",atProgress=visible&&activePage==="progress";
+ $("publicLanding").hidden=visible;$("memberHero").hidden=!atHome;$("memberFooter").hidden=true;$("signInGate").hidden=visible;$("heroMain").hidden=!atHome;$("dashboard").hidden=!atHome;$("mysteryPage").hidden=!atMystery;$("sidePage").hidden=!atSide;$("nutritionPage").hidden=!atNutrition;$("rewardsPage").hidden=!atRewards;$("progressPage").hidden=!atProgress;$("achievements").hidden=!atProgress;$("rewardsStrip").hidden=!atRewards;$("settingsBtn").hidden=!visible;$("remindBtn").hidden=!visible;$("accountBtn").hidden=!visible;$("syncBadge").hidden=!visible;$("memberNav").hidden=!visible;$("myAvatarBtn").hidden=!visible;
+ for(const page of ["home","mystery","side","nutrition","rewards","progress"]){const nav=$(page+"Nav");nav.setAttribute("aria-current",activePage===page?"page":"false");}
  $("syncBadge").textContent=visible?"Cloud account":!configured?"Setup needed":!authResolved?"Connecting…":user&&!user.emailVerified?"Verify email":user?"Loading account":"Sign-in required";
  $("accountBtn").textContent=user?(user.emailVerified?"Account":"Verify email"):"Sign in";
  $("heroTitle").textContent=visible?"Your daily quest":"Health Quest";
  $("gateNote").textContent=!configured?"Connect Firebase to enable secure accounts.":!authResolved?"Connecting securely…":user&&!user.emailVerified?"Verify your email, then sign in again to begin.":user?"Loading your personal dashboard…":"Sign in or create an account to begin your quest.";
  $("gateSignIn").textContent=user?(user.emailVerified?"Account options":"Verify email"):"Sign in / Create account";
- if(!visible){resetSide();resetMystery();clearReward();$("agreementBtn").hidden=true;$("undoWorkoutBtn").hidden=true;$("frequencySummary").textContent="";$("trainingDaysBtn").textContent="Set days";$("greeting").textContent="Small steps. Stronger together.";$("reminderBanner").hidden=true;
+ if(!visible){resetNutrition();resetSide();resetMystery();clearReward();$("agreementBtn").hidden=true;$("undoWorkoutBtn").hidden=true;$("frequencySummary").textContent="";$("trainingDaysBtn").textContent="Set days";$("greeting").textContent="Small steps. Stronger together.";$("reminderBanner").hidden=true;
  for(const key of ["workoutList","workoutFoot","rankList","weekDots","myAvatarBtn","healthNumber","myName","healthCaption","levelNumber","xpLabel","weeklyPoints","challengeName","streak","milestone","milestoneSub","bonusStatus","bonusLabel","xpNext","bonusHint","championLabel","logDateLabel","weekScheduleNote"])$(key).textContent="";
  for(const key of ["healthFill","xpFill","weekFill","milestoneFill"])$(key).style.width="0%";
  $("healthTrack").setAttribute("aria-valuenow","0");$("levelTrack").setAttribute("aria-valuenow","0");$("levelProgressFill").style.width="0%";for(const id of ["rankTitle","dailyQuestState","questPathStatus","questMainTitle","questMainDetail","questMainMark","questBonusDetail","questBonusMark","questChestDetail","questChestMark","campaignCountdown"])$(id).textContent="";$("raceCountdown").textContent="";$("raceGapText").textContent="";$("raceGap").hidden=true;raceStateKey="";racePrior=null;raceFullHtml="";raceFullCount=0;$("viewMoreRace").hidden=true;$("rewardNavDot").hidden=true;$("progressLevel").textContent="";$("progressRank").textContent="";$("progressLifetime").textContent="";$("progressLevelFill").style.width="0%";return}
@@ -198,7 +200,7 @@ function render(){const visible=signedIn();
  const completed=Object.values(records).flatMap(x=>weekDays(x.week).filter(d=>d<=today).map(d=>dailyResult(x,d))).filter(x=>x.complete).length,next=[1,7,30,100,365].find(n=>n>completed);
  $("milestone").textContent=next===1?"First day":next?next+" successful days":"365-day champion";$("milestoneSub").textContent=next?completed+" / "+next+" days complete":"Milestone achieved";$("milestoneFill").style.width=(next?Math.round(100*completed/next):100)+"%";
  $("bonusStatus").textContent=sc.bonus?"+"+sc.bonus+" / 20 XP":"+20 XP available";$("bonusHint").textContent=sc.bonus===20?"Daily bonus complete":loggingDate===today?"Choose bonus challenges":"Edit "+formatDay(loggingDate,{weekday:"short"})+" challenges";$("bonusBtn").classList.toggle("reward-ready",sc.bonus<20);$("bonusBtn").classList.toggle("reward-earned",sc.bonus===20);
- renderGameRewards();renderQuestHUD(w,r,records,dayList);renderMystery(w,wr,records);renderSide(w,records);maybeShowUpdate();maybeVictory();checkReminder();
+ renderGameRewards();renderQuestHUD(w,r,records,dayList);renderMystery(w,wr,records);renderSide(w,records);renderNutrition(records);maybeShowUpdate();maybeVictory();checkReminder();
 }
 function dayDialog(date){
  if(!writable()||!weekDays(week).includes(date))return;
@@ -327,10 +329,10 @@ function avatarEditor(){if(!writable())return;let prefs=validPrefs(profile.avata
 $("homeNav").onclick=()=>navigatePage("home");$("mysteryNav").onclick=()=>navigatePage("mystery");$("mysteryPreview").onclick=()=>navigatePage("mystery");$("rewardsNav").onclick=()=>navigatePage("rewards");$("progressNav").onclick=()=>navigatePage("progress");$("myAvatarBtn").onclick=avatarEditor;$("avatarEditText").onclick=avatarEditor;
 function settingsHub(){
  if(!writable())return;
- show("Settings",'<div class="settings-hub"><button id="settingsProfile" class="button outline">Profile & preferences</button><button id="settingsGoals" class="button outline">Edit daily workouts</button><button id="settingsFrequency" class="button outline">Weekly workout days</button>'+(room?'<button id="settingsApprovals" class="button outline">Workout approvals</button>':'')+'<button id="settingsSideQuests" class="button outline">Side Quest options</button><button id="settingsWhatsNew" class="button outline">What’s new</button><button id="settingsCompetition" class="button outline">Competition & invites</button><button id="settingsReminders" class="button outline">Reminders</button><button id="settingsAccount" class="button outline">Account / sign out</button></div>',"settingsHub");
+ show("Settings",'<div class="settings-hub"><button id="settingsProfile" class="button outline">Profile & preferences</button><button id="settingsGoals" class="button outline">Edit daily workouts</button><button id="settingsFrequency" class="button outline">Weekly workout days</button>'+(room?'<button id="settingsApprovals" class="button outline">Workout approvals</button>':'')+'<button id="settingsSideQuests" class="button outline">Side Quest options</button><button id="settingsNutrition" class="button outline">Nutrition journal & options</button><button id="settingsWhatsNew" class="button outline">What’s new</button><button id="settingsCompetition" class="button outline">Competition & invites</button><button id="settingsReminders" class="button outline">Reminders</button><button id="settingsAccount" class="button outline">Account / sign out</button></div>',"settingsHub");
  $("settingsProfile").onclick=settings;$("settingsGoals").onclick=goalEditor;$("settingsFrequency").onclick=frequencyDialog;
  if(room)$("settingsApprovals").onclick=agreementDialog;
- $("settingsCompetition").onclick=roomDialog;$("settingsReminders").onclick=reminders;$("settingsAccount").onclick=()=>account();$("settingsWhatsNew").onclick=()=>showUpdateNotes(false);$("settingsSideQuests").onclick=sideOptions;
+ $("settingsCompetition").onclick=roomDialog;$("settingsReminders").onclick=reminders;$("settingsAccount").onclick=()=>account();$("settingsWhatsNew").onclick=()=>showUpdateNotes(false);$("settingsSideQuests").onclick=sideOptions;$("settingsNutrition").onclick=nutritionOptions;
 }
 $("settingsBtn").onclick=settingsHub;
 function bonusDialog(){
@@ -1120,5 +1122,157 @@ $("updateDialog").addEventListener("close",()=>{
   if(Number(profile.lastSeenUpdate||0)<APP_UPDATE_VERSION)void saveProfile({...profile,lastSeenUpdate:APP_UPDATE_VERSION});
  }
 });
+
+// V20: merchant-independent private nutrition log. No calories as a score,
+// challenge, budget, red/green judgment, or effect on fitness/mystery rewards.
+let nutritionDate="",nutritionLastToday="",nutritionOwner="",nutritionRenderKey="",nutritionSearchAbort=null,nutritionRequest=0;
+const nutritionOpen=()=>navigatePage("nutrition");
+$("nutritionNav").onclick=nutritionOpen;$("nutritionPreview").onclick=nutritionOpen;$("nutritionRewardsBtn").onclick=nutritionOpen;
+$("nutritionOptions").onclick=nutritionOptions;$("nutritionAdd").onclick=()=>foodSearchDialog(nutritionDate||today);
+$("nutritionHistory").onclick=nutritionHistory;
+const nutrientMeta=k=>NUTRIENTS.find(x=>x[0]===k);
+function nutrientNumber(x,k){if(x===null||x===undefined)return "—";const decimals=k==="kcal"||["sodium","potassium","calcium","vitA"].includes(k)?0:1;return Number(x).toLocaleString("en-US",{maximumFractionDigits:decimals})}
+function totalLabel(t,k){
+ if(!t||!t.known)return "—";
+ return nutrientNumber(t.value,k)+(t.known<t.total?"*":"");
+}
+function resetNutrition(){
+ nutritionSearchAbort?.abort();nutritionSearchAbort=null;nutritionRequest++;nutritionDate="";nutritionOwner="";nutritionLastToday="";nutritionRenderKey="";
+ $("nutritionSummary").innerHTML="";$("nutritionMicros").innerHTML="";$("nutritionMealList").innerHTML="";$("nutritionEntryCount").textContent="0 entries";$("nutritionKnownLabel").textContent="";$("nutritionPreview").hidden=true;$("nutritionNav").hidden=false;
+}
+function renderNutrition(records){
+ if(nutritionOwner!==user.uid){nutritionOwner=user.uid;nutritionDate=today;nutritionLastToday=today;nutritionRenderKey=""}
+ if(!nutritionDate||nutritionDate>today||nutritionDate===nutritionLastToday&&today!==nutritionLastToday)nutritionDate=today;
+ nutritionLastToday=today;
+ $("nutritionNav").hidden=profile.nutritionNavVisible===false;
+ $("nutritionPreview").hidden=profile.nutritionHomeShortcut!==true;
+ const date=nutritionDate,entries=foodEntries(records[weekStart(date)],date),totals=nutritionTotals(entries);
+ $("nutritionDayLabel").textContent=date===today?"Today":formatDay(date,{weekday:"long"});
+ $("nutritionDayDate").textContent=formatDay(date,{month:"short",day:"numeric",year:"numeric"});
+ $("nutritionDateInput").value=date;$("nutritionDateInput").max=today;
+ $("nutritionNext").disabled=date>=today;$("nutritionToday").disabled=date===today;
+ const signature=JSON.stringify([date,entries]);if(signature===nutritionRenderKey)return;nutritionRenderKey=signature;
+ $("nutritionEntryCount").textContent=entries.length+" "+(entries.length===1?"entry":"entries");
+ $("nutritionSummary").innerHTML= '<div class="nutrition-calories"><small>Logged energy</small><strong>'+totalLabel(totals.kcal,"kcal")+'</strong><span>kcal</span></div><div class="nutrition-macros">'+[["protein","Protein"],["carbs","Carbs"],["fat","Fat"]].map(([k,label])=>'<div class="nutrition-macro" data-nutrient="'+k+'"><small>'+label+'</small><strong>'+totalLabel(totals[k],k)+'</strong><span>g</span></div>').join("")+'</div>' +(["kcal","protein","carbs","fat"].some(k=>totals[k].known>0&&totals[k].known<totals[k].total)?'<small class="nutrition-partial-note">* Partial total; some entries have unknown values.</small>':"");
+ $("nutritionKnownLabel").textContent=entries.length?NUTRIENTS.filter(([k])=>totals[k].known>0).length+" reported":"No entries";
+ $("nutritionMicros").innerHTML=NUTRIENTS.slice(4).map(([k,label,unit])=>'<div class="nutrition-nutrient-row"><span>'+esc(label)+'</span><strong>'+totalLabel(totals[k],k)+(totals[k].known?" "+esc(unit):"")+'</strong></div>').join("")+'<p class="form-note">— Not reported. * Partial totals: one or more entries have unknown values.</p>';
+ $("nutritionMealList").innerHTML=entries.length?MEALS.map(meal=>{
+  const list=entries.filter(e=>e.meal===meal);if(!list.length)return "";
+  const mt=nutritionTotals(list);
+  return '<div class="nutrition-meal-group"><div class="nutrition-meal-heading"><h3>'+esc(meal)+'</h3><small>'+totalLabel(mt.kcal,"kcal")+(mt.kcal.known?" kcal":"")+'</small></div>'+list.map(entry=>{
+   const n=entryNutrients(entry);
+   const amount=Number(entry.amount).toLocaleString("en-US",{maximumFractionDigits:2})+(entry.basis==="100g"?" g":entry.amount===1?" serving":" servings");
+   return '<button type="button" class="nutrition-food-row" data-food-id="'+esc(entry.id)+'" aria-label="Edit '+esc(entry.name)+'"><div><strong>'+esc(entry.name)+'</strong><small>'+esc(amount)+' · '+esc(entry.source==="USDA FoodData Central"?"USDA":entry.source==="Offline reference estimate"?"Estimate":"Manual")+'</small></div><span>'+nutrientNumber(n.kcal,"kcal")+(n.kcal===null?"":" kcal")+'</span><span aria-hidden="true">›</span></button>';
+  }).join("")+'</div>';
+ }).join(""):'<div class="nutrition-empty"><span aria-hidden="true">♧</span><h3>No meals logged for this day</h3><p>Use the food library or enter a nutrition label.</p><button id="nutritionEmptyAdd" class="button outline small" type="button">Log a food</button></div>';
+ if(!entries.length)$("nutritionEmptyAdd").onclick=()=>foodSearchDialog(date);
+}
+function setNutritionDate(date){
+ if(!signedIn()||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today)return;
+ const d=new Date(date+"T12:00:00Z");if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==date)return;
+ nutritionDate=date;render();
+}
+$("nutritionPrev").onclick=()=>setNutritionDate(shiftDay(nutritionDate||today,-1));
+$("nutritionNext").onclick=()=>setNutritionDate(shiftDay(nutritionDate||today,1));
+$("nutritionToday").onclick=()=>setNutritionDate(today);
+$("nutritionDateInput").onchange=e=>setNutritionDate(e.target.value);
+$("nutritionMealList").addEventListener("click",e=>{
+ const b=e.target.closest("[data-food-id]");if(!b||!signedIn())return;
+ const date=nutritionDate||today,entry=foodEntries(allWeeks()[weekStart(date)],date).find(x=>x.id===b.dataset.foodId);
+ if(entry)foodEntryDialog(date,entry,true);
+});
+async function saveNutritionEntry(date,raw,entryId=id(),editing=false){
+ if(!writable())return null;const epoch=accountEpoch;
+ return mutateWeek(w=>{if(epoch!==accountEpoch)throw Error("Account changed.");return saveFood(w,date,today,raw,entryId,editing)},{publish:false,key:weekStart(date)});
+}
+async function deleteNutritionEntry(date,entryId){
+ if(!writable())return null;const epoch=accountEpoch;
+ return mutateWeek(w=>{if(epoch!==accountEpoch)throw Error("Account changed.");return removeFood(w,date,today,entryId)},{publish:false,key:weekStart(date)});
+}
+function foodSearchDialog(date){
+ if(!writable()||date>today)return;
+ nutritionSearchAbort?.abort();const epoch=accountEpoch;
+ let candidates=[],online=false;
+ show("Log food · "+formatDay(date),'<div class="stack nutrition-search"><label>Search food<input id="foodQuery" type="search" placeholder="Chicken, rice, apple…" maxlength="100" autocomplete="off"></label><div class="nutrition-search-actions"><select id="foodCategory" aria-label="Food category"><option value="All">All foods</option>'+FOOD_CATEGORIES.map(c=>'<option>'+esc(c)+'</option>').join("")+'</select><button id="foodOnlineSearch" class="button outline small" type="button">Search USDA</button><button id="foodManual" class="button outline small" type="button">Manual entry</button></div><p id="foodSearchNote" class="form-note">81 offline food estimates. Online search sends only your search words to USDA using its limited public demo lookup.</p><div id="foodSearchResults" class="nutrition-search-results"></div><p class="form-note">Choose the preparation that matches your meal. <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer">FoodData Central reference</a></p></div>',"foodSearch");
+ const display=list=>{
+  candidates=list;const el=$("foodSearchResults");
+  el.innerHTML=list.length?list.map((f,i)=>'<button type="button" class="nutrition-search-result" data-food-index="'+i+'"><span><strong>'+esc(f.name)+'</strong><small>'+esc(online?(f.detail||f.source):f.category)+' · per 100 g</small></span><span>'+nutrientNumber(f.nutrients.kcal,"kcal")+(f.nutrients.kcal===null?"":" kcal")+'</span><span aria-hidden="true">›</span></button>').join(""):'<p class="form-note">No matching food. Try a shorter search or enter values manually.</p>';
+ };
+ const local=()=>{
+  nutritionSearchAbort?.abort();nutritionRequest++;online=false;$("foodOnlineSearch").disabled=false;
+  const q=$("foodQuery").value,cat=$("foodCategory").value;
+  display(searchFoods(q,cat||"All",81));$("foodSearchNote").textContent="Offline reference estimates · "+candidates.length+" matching foods. Select a portion or use manual entry.";
+ };
+ $("foodQuery").oninput=local;$("foodCategory").onchange=local;
+ $("foodManual").onclick=()=>{nutritionSearchAbort?.abort();nutritionRequest++;foodEntryDialog(date,{name:$("foodQuery").value,nutrients:{},basis:"serving",source:"Manual label or estimate",amount:1,meal:"Other"},false)};
+ $("foodSearchResults").onclick=e=>{
+  const b=e.target.closest("[data-food-index]");if(!b||epoch!==accountEpoch)return;
+  const found=candidates[Number(b.dataset.foodIndex)];if(!found)return;
+  nutritionSearchAbort?.abort();nutritionRequest++;
+  foodEntryDialog(date,{...found,amount:found.portion||100,meal:"Other"},false);
+ };
+ $("foodOnlineSearch").onclick=async()=>{
+  const query=$("foodQuery").value.trim();if(query.length<2){$("foodSearchNote").textContent="Enter at least two characters for online search.";return}
+  nutritionSearchAbort?.abort();const controller=new AbortController();nutritionSearchAbort=controller;const request=++nutritionRequest;
+  $("foodOnlineSearch").disabled=true;$("foodSearchNote").textContent="Searching USDA FoodData Central…";
+  const timer=setTimeout(()=>controller.abort(),12000);
+  const alive=()=>epoch===accountEpoch&&request===nutritionRequest&&activeDialog==="foodSearch"&&dialog.open;
+  try{
+   const list=await searchUSDA(query,controller.signal);
+   if(!alive())return;online=true;display(list);$("foodSearchNote").textContent=list.length+" USDA matches · reported per 100 g. Confirm preparation and portion.";
+  }catch(err){if(alive()){$("foodSearchNote").textContent=err.name==="AbortError"?"Online lookup timed out. Offline search and manual entry are available.":err.message||"Online lookup unavailable.";}}
+  finally{clearTimeout(timer);if(alive())$("foodOnlineSearch").disabled=false;}
+ };
+ local();
+}
+function foodEntryDialog(date,raw,editing){
+ if(!writable())return;
+ const epoch=accountEpoch,entryId=editing?raw.id:id(),initial=normalizeNutrients(raw.nutrients);
+ const source=raw.source||"Manual label or estimate",basis=raw.basis==="serving"?"serving":"100g";
+ const field=([k,label,unit])=>'<label>'+esc(label)+' <small>'+esc(unit)+'</small><input type="number" data-nutrient-key="'+k+'" min="0" max="10000000" step="any" inputmode="decimal" placeholder="Unknown" value="'+(initial[k]===null?"":initial[k])+'"></label>';
+ show(editing?"Edit food entry":"Confirm food & portion",'<form id="foodEntryForm" class="stack nutrition-entry-form"><label>Food name<input id="foodName" required maxlength="100" value="'+esc(raw.name||"")+'" placeholder="Food or meal"></label><div class="form-grid"><label>Meal<select id="foodMeal">'+MEALS.map(m=>'<option '+(m===(raw.meal||"Other")?"selected":"")+'>'+esc(m)+'</option>').join("")+'</select></label><label>Nutrition values are per<select id="foodBasis"><option value="100g" '+(basis==="100g"?"selected":"")+'>100 grams</option><option value="serving" '+(basis==="serving"?"selected":"")+'>One serving</option></select></label></div><div class="form-grid"><label id="foodAmountLabel">Portion amount<input id="foodAmount" type="number" step="any" min="0.01" max="'+(basis==="100g"?10000:100)+'" inputmode="decimal" required value="'+esc(raw.amount||1)+'"></label><div class="food-source"><small>Source</small><strong>'+esc(source)+'</strong>'+(raw.fdcId?'<a href="https://fdc.nal.usda.gov/food-details/'+Number(raw.fdcId)+'/nutrients" target="_blank" rel="noopener noreferrer">View USDA entry</a>':"")+'</div></div><div id="foodPortionPreview" class="food-portion-preview" aria-live="polite"></div><div id="foodCoreFields" class="form-grid">'+NUTRIENTS.slice(0,4).map(field).join("")+'</div><details class="nutrition-micros-entry"><summary>Fiber, sugar, minerals & vitamins</summary><div class="form-grid">'+NUTRIENTS.slice(4).map(field).join("")+'</div></details><p class="form-note">Enter label or estimated values for the selected basis. Leave missing values blank; they remain unknown. If you change the basis, enter matching values.</p><button id="foodSave" class="button primary" type="submit">'+(editing?"Save changes":"Save food")+'</button>'+(editing?'<button id="foodDelete" type="button" class="button outline">Remove entry</button>':'<button id="foodSearchBack" class="button outline" type="button">Back to search</button>')+'</form>',"foodEntry");
+ const fields=()=>[...body.querySelectorAll("[data-nutrient-key]")];
+ const values=()=>normalizeNutrients(Object.fromEntries(fields().map(e=>[e.dataset.nutrientKey,e.value])));
+ const preview=()=>{
+  const b=$("foodBasis").value;
+  if($("foodAmountLabel").firstChild)$("foodAmountLabel").firstChild.textContent=b==="100g"?"Portion (grams)":"Number of servings";
+  $("foodAmount").max=b==="100g"?10000:100;
+  const n=Number($("foodAmount").value),mult=b==="100g"?n/100:n,ns=scaleNutrients(values(),Math.max(0,mult));
+  $("foodPortionPreview").innerHTML='<small>Estimated for this portion</small><strong>'+nutrientNumber(ns.kcal,"kcal")+(ns.kcal===null?"":" kcal")+'</strong><div>'+[["protein","Protein"],["carbs","Carbs"],["fat","Fat"]].map(([k,l])=>'<span>'+l+' '+nutrientNumber(ns[k],k)+(ns[k]===null?"":" g")+'</span>').join("")+'</div>';
+ };
+ $("foodBasis").onchange=()=>{
+  // Switching basis changes the meaning, so do not silently use the old values.
+  fields().forEach(e=>e.value="");$("foodAmount").value=$("foodBasis").value==="100g"?100:1;preview()
+ };
+ $("foodAmount").oninput=preview;fields().forEach(e=>e.oninput=preview);
+ $("foodEntryForm").onsubmit=async e=>{
+  e.preventDefault();if(epoch!==accountEpoch||!signedIn())return;
+  const nutrients=values(),name=$("foodName").value.trim(),b=$("foodBasis").value,changed=JSON.stringify(nutrients)!==JSON.stringify(initial)||b!==basis||name!==String(raw.name||"").trim();
+  const updated={name,meal:$("foodMeal").value,basis:b,amount:Number($("foodAmount").value),source:changed?"Manual label or estimate":source,fdcId:changed?null:raw.fdcId,detail:changed?"Edited values":raw.detail||"",nutrients};
+  $("foodSave").disabled=true;
+  try{if(await saveNutritionEntry(date,updated,entryId,editing)){close();toast(editing?"Food entry updated.":"Food logged.");}}
+  catch(err){toast(err.message||"Unable to save food.");$("foodSave").disabled=false}
+ };
+ if(editing)$("foodDelete").onclick=()=>{
+  show("Remove this food?",'<p class="form-note">Remove '+esc(raw.name)+' from '+formatDay(date)+'? Other meals and all workout records are unchanged.</p><button id="foodDeleteConfirm" class="button primary" type="button">Remove entry</button><button id="foodDeleteCancel" class="button outline" type="button">Cancel</button>',"foodDelete");
+  $("foodDeleteCancel").onclick=()=>foodEntryDialog(date,raw,true);
+  $("foodDeleteConfirm").onclick=async()=>{if(epoch!==accountEpoch)return;try{if(await deleteNutritionEntry(date,entryId)){close();toast("Food removed.")}}catch(err){toast(err.message)}};
+ };
+ else $("foodSearchBack").onclick=()=>foodSearchDialog(date);
+ preview();
+}
+function nutritionHistory(){
+ if(!writable())return;
+ const records=allWeeks(),dates=[...new Set([...Object.values(records).flatMap(w=>Object.entries(w.nutrition||{}).filter(([,entries])=>Array.isArray(entries)&&entries.length).map(([d])=>d)),...Array.from({length:7},(_,i)=>shiftDay(today,-i))])].filter(d=>d<=today).sort().reverse().slice(0,60);
+ show("Nutrition history",'<p class="form-note">Choose a day to review or edit its food journal. Use the calendar for earlier dates.</p><div class="nutrition-history-list">'+dates.map(d=>{const count=foodEntries(records[weekStart(d)],d).length;return '<button type="button" class="nutrition-food-row" data-nutrition-date="'+d+'"><span><strong>'+esc(formatDay(d,{weekday:"short",month:"short",day:"numeric",year:"numeric"}))+(d===today?" · Today":"")+'</strong><small>'+count+' '+(count===1?"entry":"entries")+'</small></span><span aria-hidden="true">›</span></button>'}).join("")+'</div>',"nutritionHistory");
+ body.querySelectorAll("[data-nutrition-date]").forEach(b=>b.onclick=()=>{close();setNutritionDate(b.dataset.nutritionDate);nutritionOpen()});
+}
+function nutritionOptions(){
+ if(!writable())return;
+ show("Nutrition journal options",'<p class="form-note">Your food entries are private to your account. They never appear in competitions or earn points. You can hide the navigation entry or home shortcut.</p><label class="side-checkbox"><input id="nutritionNavToggle" type="checkbox" '+(profile.nutritionNavVisible!==false?"checked":"")+'> Show Nutrition tab</label><label class="side-checkbox"><input id="nutritionHomeToggle" type="checkbox" '+(profile.nutritionHomeShortcut===true?"checked":"")+'> Show small home shortcut</label><button id="nutritionOptionsSave" class="button primary" type="button">Save preferences</button><button id="nutritionOptionsOpen" class="button outline" type="button">Open nutrition journal</button><p class="form-note">Photo recognition is not included in V20. Search food names, use online lookup, or enter label values manually.</p>',"nutritionOptions");
+ $("nutritionOptionsSave").onclick=async()=>{if(await saveProfile({...profile,nutritionNavVisible:$("nutritionNavToggle").checked,nutritionHomeShortcut:$("nutritionHomeToggle").checked})){close();toast("Preference saved.")}};
+ $("nutritionOptionsOpen").onclick=()=>{close();nutritionOpen()};
+}
+dialog.addEventListener("close",()=>{nutritionSearchAbort?.abort();nutritionRequest++});
 
 render();setupFirebase();setInterval(updateClock,15000);window.addEventListener("focus",updateClock);

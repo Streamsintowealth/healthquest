@@ -138,8 +138,9 @@ export function suggestedDates(today,kind,count=2){
  const stride=kind==="strength"||kind==="impact"?2:1;
  return dates.filter((_,i)=>i%stride===0).slice(0,Math.max(1,count));
 }
-export const APP_UPDATE_VERSION=19;
+export const APP_UPDATE_VERSION=20;
 export const UPDATE_NOTES=[
+ {version:20,title:"Nutrition journal",items:["Search common foods, adjust portions or enter nutrition labels.","Log meals privately and view daily nutrients and history.","No nutrition points or changes to fitness competition."]},
  {version:19,title:"Side Quest Arena",items:["Lock optional daily or weekly challenges from 30 exercises or your own.","Choose conservative personalized targets and track progress privately.","New version notices and a compact home shortcut."]},
  {version:18,title:"Mind & Body Quest",items:["Weekly puzzles and workout-unlocked clues.","156 mysteries, archive and intellectual achievements."]},
  {version:17,title:"Compact Game Dashboard",items:["Compact weekly race, circular workouts, and Rewards and Progress tabs."]}
